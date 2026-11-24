@@ -14,6 +14,9 @@ const API_CONFIG = {
     useMock: false
 };
 
+// Wake the API up as soon as any admin page opens (login page included).
+try { fetch(API_CONFIG.baseURL.replace(/\/api$/, '') + '/health', { mode: 'no-cors', priority: 'low' }).catch(function () {}); } catch (e) {}
+
 // ============ MOCK DATA (Only for testing) ============
 const MOCK_RESPONSES = {
     'POST /auth/login': (data) => ({
@@ -279,7 +282,15 @@ async function _apiRequest(endpoint, method, data = null, isFormData = false) {
         const ctl = new AbortController();
         const timer = setTimeout(() => ctl.abort(), isFormData ? 120000 : 30000);
         config.signal = ctl.signal;
-        try { response = await fetch(`${API_CONFIG.baseURL}${endpoint}`, config); }
+        try {
+            try { response = await fetch(`${API_CONFIG.baseURL}${endpoint}`, config); }
+            catch (firstErr) {
+                // A sleeping server can drop the very first request: retry reads once, quietly.
+                if (method !== 'GET' || (firstErr && firstErr.name === 'AbortError')) throw firstErr;
+                await new Promise(r => setTimeout(r, 800));
+                response = await fetch(`${API_CONFIG.baseURL}${endpoint}`, config);
+            }
+        }
         finally { clearTimeout(timer); }
     } catch (networkError) {
         throw {
