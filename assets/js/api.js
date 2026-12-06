@@ -1225,6 +1225,47 @@ const API = {
 // ============ EXPOSE GLOBALLY ============
 window.API = API;
 window.API_CONFIG = API_CONFIG;
+
+// ============ RECEIPTS & STORIES ============
+// Authenticated binary download (PDF preview / save) without putting the session token in a URL.
+window.lkFetchBlob = async function (path, options = {}) {
+    const res = await fetch(`${API_CONFIG.baseURL}${path}`, Object.assign({ headers: { 'Authorization': `Bearer ${sessionStorage.getItem('lk_token') || ''}`, ...(options.headers || {}) }, credentials: 'include' }, options, { headers: { 'Authorization': `Bearer ${sessionStorage.getItem('lk_token') || ''}`, ...(options.headers || {}) } }));
+    if (!res.ok) { let m = 'Could not load the file.'; try { m = (await res.json()).message || m; } catch (e) {} throw { status: res.status, message: m }; }
+    return res.blob();
+};
+
+API.receipts = {
+    list: (params = {}) => apiRequest('/receipts' + lkQS(params), 'GET'),
+    get: (id) => apiRequest(`/receipts/${id}`, 'GET'),
+    create: (data) => apiRequest('/receipts', 'POST', data),
+    update: (id, data) => apiRequest(`/receipts/${id}`, 'PUT', data),
+    remove: (id) => apiRequest(`/receipts/${id}`, 'DELETE'),
+    nextNumber: () => apiRequest('/receipts/next-number', 'GET'),
+    settings: () => apiRequest('/receipts/settings', 'GET'),
+    saveSettings: (data) => apiRequest('/receipts/settings', 'PUT', data),
+    searchTenants: (q) => apiRequest('/receipts/tenants' + lkQS({ q }), 'GET'),
+    tenantSources: (id) => apiRequest(`/receipts/tenants/${id}/sources`, 'GET'),
+    prefillTenant: (id) => apiRequest(`/receipts/prefill/tenant/${id}`, 'GET'),
+    prefillBill: (id) => apiRequest(`/receipts/prefill/bill/${id}`, 'GET'),
+    prefillPayment: (id) => apiRequest(`/receipts/prefill/payment/${id}`, 'GET'),
+    link: (id) => apiRequest(`/receipts/${id}/link`, 'GET'),
+    send: (id, data) => apiRequest(`/receipts/${id}/send`, 'POST', data),
+    pdfBlob: (id, download) => window.lkFetchBlob(`/receipts/${id}/pdf${download ? '?download=1' : ''}`),
+    previewBlob: (data) => window.lkFetchBlob('/receipts/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+};
+
+API.stories = {
+    list: () => apiRequest('/stories/admin', 'GET'),
+    create: (fields, file) => {
+        const fd = new FormData();
+        Object.keys(fields).forEach(k => { if (fields[k] !== undefined && fields[k] !== null) fd.append(k, fields[k]); });
+        if (file) fd.append('media', file);
+        return apiRequest('/stories/admin', 'POST', fd, true);
+    },
+    viewers: (id) => apiRequest(`/stories/admin/${id}/viewers`, 'GET'),
+    remove: (id) => apiRequest(`/stories/admin/${id}`, 'DELETE')
+};
+
 window.showToast = showToast;
 window.fmtINR = fmtINR;
 window.formatDate = formatDate;

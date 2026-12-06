@@ -608,11 +608,94 @@
         return { norm, compact, prepare, matches, bind };
     })();
 
+
+    // ------------------------------------------------------------ row actions
+    /**
+     * LKUI.actions([{ key, icon, label, tone, primary, href, attrs, divider }])
+     *   -> HTML of a compact action group: the `primary` items as tinted icon buttons, everything else in a "more" menu.
+     *   tone: view | edit | doc | send | sec | warn | danger | neutral.  attrs = raw (already escaped) attributes, e.g. onclick="..."
+     *   Plain buttons carry data-act="<key>", so pages can use one delegated click handler.
+     */
+    function actions(items) {
+        const list = items.filter(Boolean);
+        const one = (i, menu) => {
+            if (i.divider) return menu ? '<li><hr class="dropdown-divider"></li>' : '';
+            const tone = `tone-${i.tone || 'neutral'}`;
+            const attrs = `${i.key ? ` data-act="${esc(i.key)}"` : ''}${i.attrs ? ' ' + i.attrs : ''}`;
+            if (menu) {
+                const inner = `<i class="bi ${esc(i.icon || 'bi-dot')}"></i>${esc(i.label)}`;
+                return i.href
+                    ? `<li><a class="dropdown-item ${tone}" href="${esc(i.href)}"${attrs}>${inner}</a></li>`
+                    : `<li><button type="button" class="dropdown-item ${tone}"${attrs}>${inner}</button></li>`;
+            }
+            const inner = `<i class="bi ${esc(i.icon || 'bi-dot')}"></i><span class="lk-act-label">${esc(i.label)}</span>`;
+            return i.href
+                ? `<a class="lk-act ${tone}" href="${esc(i.href)}" title="${esc(i.label)}" aria-label="${esc(i.label)}"${attrs}>${inner}</a>`
+                : `<button type="button" class="lk-act ${tone}" title="${esc(i.label)}" aria-label="${esc(i.label)}"${attrs}>${inner}</button>`;
+        };
+        const prim = list.filter(i => i.primary && !i.divider);
+        const rest = list.filter(i => !i.primary);
+        while (rest.length && rest[0].divider) rest.shift();
+        return `<div class="lk-acts">${prim.map(i => one(i, false)).join('')}${rest.length ? `<div class="dropdown"><button type="button" class="lk-act lk-act-more" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="More actions" title="More actions"><i class="bi bi-three-dots-vertical"></i><span class="lk-act-label">More</span></button><ul class="dropdown-menu dropdown-menu-end lk-act-menu">${rest.map(i => one(i, true)).join('')}</ul></div>` : ''}</div>`;
+    }
+
+    // icon -> colour tone, used for buttons we do not build ourselves
+    function toneOfIcon(cls) {
+        if (/bi-(eye|info|card-text|person-lines)/.test(cls)) return 'view';
+        if (/bi-(pencil|brush|sliders)/.test(cls)) return 'edit';
+        if (/bi-(trash|x-lg|x-circle|slash|archive|box-arrow-right|ban)/.test(cls)) return 'danger';
+        if (/bi-(download|file-earmark|receipt|filetype|printer)/.test(cls)) return 'doc';
+        if (/bi-(key|lock|unlock|shield)/.test(cls)) return 'sec';
+        if (/bi-(send|whatsapp|megaphone|chat|envelope|telephone|share)/.test(cls)) return 'send';
+        if (/bi-(play|check|arrow-repeat|bell)/.test(cls)) return 'warn';
+        return 'neutral';
+    }
+
+    /**
+     * Any table cell that holds 3+ icon buttons becomes: first two buttons visible (tinted) + a "more" menu with the rest
+     * (labelled from each button's title). The ORIGINAL nodes are moved, so every existing click handler keeps working.
+     */
+    function compactActions(root = document) {
+        root.querySelectorAll('.data-table tbody td:not([data-lk-acts])').forEach(td => {
+            if (td.querySelector('.lk-acts')) { td.setAttribute('data-lk-acts', '1'); return; }
+            const btns = [...td.querySelectorAll('.btn-icon')].filter(b => !b.closest('.dropdown-menu'));
+            if (btns.length < 3) return;
+            td.setAttribute('data-lk-acts', '1');
+            td.classList.add('col-actions');
+            const first = btns.slice(0, 2), rest = btns.slice(2);
+            const wrap = document.createElement('div'); wrap.className = 'lk-acts';
+            const toneOf = (b) => 'tone-' + toneOfIcon((b.querySelector('i') || {}).className || '');
+            first.forEach(b => { b.classList.add(toneOf(b)); wrap.appendChild(b); });
+            const dd = document.createElement('div'); dd.className = 'dropdown';
+            dd.innerHTML = '<button type="button" class="lk-act lk-act-more" data-bs-toggle="dropdown" data-bs-popper-config=\'{"strategy":"fixed"}\' aria-expanded="false" aria-label="More actions" title="More actions"><i class="bi bi-three-dots-vertical"></i><span class="lk-act-label">More</span></button><ul class="dropdown-menu dropdown-menu-end lk-act-menu"></ul>';
+            const ul = dd.querySelector('ul');
+            rest.forEach(b => {
+                const li = document.createElement('li');
+                b.classList.add(toneOf(b));
+                const label = b.getAttribute('title') || b.getAttribute('aria-label') || '';
+                if (label && !b.querySelector('.lk-menu-label')) { const sp = document.createElement('span'); sp.className = 'lk-menu-label'; sp.textContent = label; b.appendChild(sp); }
+                li.appendChild(b); ul.appendChild(li);
+            });
+            wrap.appendChild(dd);
+            // remove the now-empty old wrapper(s), then put the group in the cell
+            td.querySelectorAll(':scope > div, :scope > span').forEach(w => { if (!w.querySelector('.lk-acts, .btn-icon')) w.remove(); });
+            td.appendChild(wrap);
+            td.querySelectorAll(':scope > div:not(.lk-acts)').forEach(w => { if (!w.children.length && !w.textContent.trim()) w.remove(); });
+        });
+    }
+    (function autoCompact() {
+        let queued = false;
+        const run = () => { queued = false; try { compactActions(); } catch (e) { /* never break a page over cosmetics */ } };
+        const mo = new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(run); } });
+        const start = () => { mo.observe(document.body, { childList: true, subtree: true }); run(); };
+        if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+    })();
+
     window.LKUI = {
         theme: Theme,
         search: LKSearch, esc, debounce, parseDate, timeAgo, fmtDateTime, seen,
         toast, confirm: confirmDialog, prompt: promptDialog, runBatch,
-        table: enhanceTable, downloadCSV, ls: LS,
+        table: enhanceTable, downloadCSV, ls: LS, actions, compactActions,
         onRefresh: (fn) => Refresh.register(fn), refresh: (m) => Refresh.run(m), refreshState: Refresh,
         setOnline
     };

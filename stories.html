@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="preconnect" href="https://api.livinkey.com" crossorigin>
+<meta charset="UTF-8">
+<script>(function(){try{var t=localStorage.getItem('lk_theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.setAttribute('data-theme',d?'dark':'light');r.setAttribute('data-bs-theme',d?'dark':'light');}catch(e){}})();</script>
+<meta name="color-scheme" content="light dark">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stories · Livinkey Admin</title>
+<link rel="icon" href="assets/img/black_logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" integrity="sha384-tViUnnbYAV00FLIhhi3v/dWt3Jxw4gZQcNoSCxCIFNJVCx7/D55/wXsrNIRANwdD" crossorigin="anonymous" rel="stylesheet">
+<link href="assets/css/style.css?v=2" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Playfair+Display:wght@600;700&family=Bebas+Neue&family=Space+Mono:wght@700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  .st-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:1rem}
+  .st-card{border:1px solid var(--border); border-radius:16px; overflow:hidden; background:var(--surface); display:flex; flex-direction:column}
+  .st-thumb{aspect-ratio:9/14; position:relative; background:#111; overflow:hidden; display:flex; align-items:center; justify-content:center}
+  .st-thumb img{width:100%; height:100%; object-fit:cover}
+  .st-thumb .st-txt{padding:12px; text-align:center; font-size:.95rem; line-height:1.25; word-break:break-word; max-height:100%; overflow:hidden}
+  .st-badge{position:absolute; top:8px; left:8px; background:rgba(0,0,0,.55); color:#fff; font-size:.7rem; padding:.15rem .5rem; border-radius:999px; display:flex; gap:.3rem; align-items:center}
+  .st-meta{padding:.6rem .75rem; font-size:.8rem}
+  .st-meta .st-views{font-weight:700}
+  .st-card.expired{opacity:.7}
+  .st-composer .tab-pane{padding-top:.75rem}
+  .phone{width:270px; aspect-ratio:9/16; border-radius:28px; background:#000; border:6px solid #1b1b1b; box-shadow:0 14px 38px rgba(0,0,0,.28); position:relative; overflow:hidden; margin:0 auto}
+  .phone .bar{position:absolute; top:8px; left:10px; right:10px; height:3px; border-radius:3px; background:rgba(255,255,255,.4); z-index:3}
+  .phone .bar::after{content:''; position:absolute; inset:0 60% 0 0; background:#fff; border-radius:3px}
+  .phone .who{position:absolute; top:18px; left:10px; z-index:3; display:flex; gap:.45rem; align-items:center; color:#fff; font-size:.72rem; font-weight:600}
+  .phone .who img{width:24px; height:24px; border-radius:50%; background:#fff; object-fit:contain}
+  .phone .canvas{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:34px 18px; overflow:hidden}
+  .phone .canvas img,.phone .canvas video{position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
+  .phone .cap{position:absolute; left:12px; right:12px; bottom:16px; color:#fff; text-align:center; font-size:.82rem; text-shadow:0 1px 6px rgba(0,0,0,.7); z-index:2; word-break:break-word}
+  .phone .ptxt{position:relative; z-index:1; width:100%; word-break:break-word; line-height:1.22; white-space:pre-wrap}
+  .sw{width:30px; height:30px; border-radius:50%; border:2px solid transparent; cursor:pointer; box-shadow:0 0 0 1px var(--border); padding:0}
+  .sw.on{border-color:var(--ink); box-shadow:0 0 0 2px var(--surface), 0 0 0 4px var(--lk-green-dark)}
+  .fontchip{border:1px solid var(--border); border-radius:10px; padding:.3rem .7rem; background:var(--surface); cursor:pointer; font-size:1.05rem}
+  .fontchip.on{border-color:var(--lk-green-dark); background:var(--lk-green-50)}
+  .emoji-pop{position:absolute; z-index:40; background:var(--surface); border:1px solid var(--border); border-radius:14px; box-shadow:0 14px 34px rgba(0,0,0,.2); width:300px; max-width:92vw; padding:.4rem}
+  .emoji-pop .tabs{display:flex; gap:.2rem; border-bottom:1px solid var(--border); padding-bottom:.3rem; margin-bottom:.3rem}
+  .emoji-pop .tabs button{flex:1; border:0; background:none; border-radius:8px; padding:.2rem; font-size:1.05rem}
+  .emoji-pop .tabs button.on{background:var(--lk-green-50)}
+  .emoji-pop .grid{display:grid; grid-template-columns:repeat(8,1fr); max-height:190px; overflow:auto}
+  .emoji-pop .grid button{border:0; background:none; font-size:1.3rem; padding:.15rem; border-radius:8px}
+  .emoji-pop .grid button:hover{background:var(--surface-2)}
+  .drop{border:2px dashed var(--border); border-radius:14px; padding:1.4rem; text-align:center; cursor:pointer; color:var(--muted)}
+  .drop.over{border-color:var(--lk-green-dark); background:var(--lk-green-50)}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebarMount"></div>
+  <div class="main-area">
+    <div id="topbarMount"></div>
+    <main class="content-area" id="mainContent">
+      <div class="section-card fade-in">
+        <div class="lk-pagehead">
+          <div>
+            <h5>Stories</h5>
+            <p class="text-muted-soft small mb-0">Post updates that tenants see at the top of their app for 24 hours, just like Instagram or WhatsApp status.</p>
+          </div>
+          <button class="btn-fab" id="stNew" type="button"><i class="bi bi-plus-lg"></i><span>New story</span></button>
+        </div>
+        <h6 class="mb-2">Live now <span class="text-muted-soft fw-normal" id="stLiveCount"></span></h6>
+        <div class="st-grid mb-4" id="stLive"></div>
+        <h6 class="mb-2">Earlier <span class="text-muted-soft fw-normal small">(last 14 days)</span></h6>
+        <div class="st-grid" id="stOld"></div>
+        <div id="stEmpty" class="empty-state d-none"><i class="bi bi-collection-play"></i><p class="mb-1 fw-semibold">No stories yet</p><p class="small mb-3">Share a notice, a photo or a short video with your tenants.</p></div>
+      </div>
+
+<div class="modal fade" id="stModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+  <div class="modal-dialog modal-xl modal-fullscreen-lg-down modal-dialog-scrollable">
+    <div class="modal-content st-composer">
+      <div class="modal-header"><h5 class="modal-title">New story</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">
+        <div class="row g-4">
+          <div class="col-lg-7">
+            <ul class="nav nav-pills gap-2" id="stTabs">
+              <li class="nav-item"><button class="nav-link active" data-kind="text" type="button"><i class="bi bi-fonts me-1"></i>Text</button></li>
+              <li class="nav-item"><button class="nav-link" data-kind="image" type="button"><i class="bi bi-image me-1"></i>Photo</button></li>
+              <li class="nav-item"><button class="nav-link" data-kind="video" type="button"><i class="bi bi-camera-video me-1"></i>Video</button></li>
+            </ul>
+
+            <div id="paneText" class="mt-3">
+              <div class="position-relative">
+                <textarea class="form-control" id="stText" rows="4" maxlength="500" placeholder="Type your update… emojis welcome 😊"></textarea>
+                <button type="button" class="btn btn-outline-brand btn-sm mt-2" id="stEmojiBtn"><i class="bi bi-emoji-smile me-1"></i>Emoji</button>
+                <span class="float-end small text-muted-soft mt-3" id="stCount">0 / 500</span>
+              </div>
+              <label class="form-label small fw-semibold mt-3 mb-1">Font</label>
+              <div class="d-flex flex-wrap gap-2" id="stFonts"></div>
+              <label class="form-label small fw-semibold mt-3 mb-1">Background</label>
+              <div class="d-flex flex-wrap gap-2 align-items-center" id="stBgs"></div>
+              <div class="d-flex flex-wrap gap-3 mt-3 align-items-end">
+                <div><label class="form-label small fw-semibold mb-1">Text colour</label><div class="d-flex gap-2 align-items-center"><button type="button" class="sw" data-tc="#ffffff" style="background:#fff"></button><button type="button" class="sw" data-tc="#111111" style="background:#111"></button><input type="color" id="stTextColor" value="#ffffff" style="width:34px;height:34px;border:0;padding:0;background:none"></div></div>
+                <div><label class="form-label small fw-semibold mb-1">Align</label><div class="btn-group btn-group-sm"><button type="button" class="btn btn-outline-brand" data-al="left"><i class="bi bi-text-left"></i></button><button type="button" class="btn btn-outline-brand active" data-al="center"><i class="bi bi-text-center"></i></button><button type="button" class="btn btn-outline-brand" data-al="right"><i class="bi bi-text-right"></i></button></div></div>
+                
+              </div>
+            </div>
+
+            <div id="paneMedia" class="mt-3 d-none">
+              <div class="drop" id="stDrop"><i class="bi bi-cloud-arrow-up fs-2 d-block"></i><div class="fw-semibold" id="stDropTitle">Choose a photo</div><div class="small" id="stDropHint">or drop it here · JPG, PNG, WebP up to 8 MB</div><input type="file" id="stFile" hidden></div>
+              <div class="small text-muted-soft mt-2" id="stFileInfo"></div>
+              <label class="form-label small fw-semibold mt-3 mb-1">Caption <span class="text-muted-soft fw-normal">(optional)</span></label>
+              <div class="position-relative"><input class="form-control" id="stCaption" maxlength="300" placeholder="Add a caption…"><button type="button" class="btn btn-outline-brand btn-sm mt-2" id="stEmojiBtn2"><i class="bi bi-emoji-smile me-1"></i>Emoji</button></div>
+            </div>
+
+            <hr>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold mb-1">Who can see it</label>
+                <select class="form-select" id="stAud"><option value="all">All tenants</option><option value="pg">Only selected PGs</option></select>
+                <div id="stPgs" class="mt-2 d-none" style="max-height:140px; overflow:auto"></div>
+              </div>
+              <div class="col-md-3" id="stDurWrap"><label class="form-label small fw-semibold mb-1">Shows for</label><select class="form-select" id="stDur"><option value="5">5 seconds</option><option value="6" selected>6 seconds</option><option value="8">8 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option></select></div>
+              <div class="col-md-3 d-flex align-items-end"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="stNotify" checked><label class="form-check-label" for="stNotify">Notify tenants</label></div></div>
+            </div>
+          </div>
+          <div class="col-lg-5">
+            <div class="small fw-semibold text-center mb-2 text-muted-soft">Preview (what tenants see)</div>
+            <div class="phone"><div class="bar"></div><div class="who"><img src="assets/img/black_logo.png" alt=""><span>Livinkey · now</span></div><div class="canvas" id="pvCanvas"></div><div class="cap" id="pvCap"></div></div>
+            <p class="small text-muted-soft text-center mt-2 mb-0">Visible for 24 hours. You can delete it any time.</p>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-outline-brand" data-bs-dismiss="modal">Cancel</button><button class="btn btn-brand" id="stPost"><i class="bi bi-broadcast me-1"></i>Post story</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="stViewModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">Who viewed</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body" id="stViewBody"></div>
+  </div></div>
+</div>
+    </main>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/api.js"></script>
+<script src="assets/js/auth.js"></script>
+<script src="assets/js/layout.js"></script>
+<script src="assets/js/pages/stories.js"></script>
+</body>
+</html>

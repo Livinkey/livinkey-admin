@@ -459,21 +459,24 @@
           <div id="cashOtpSection" class="d-none">
             <hr>
             <div class="mb-3">
-              <label class="form-label">Enter OTP from Tenant</label>
+              <label class="form-label">Code from the tenant</label>
               <div class="d-flex justify-content-center gap-2">
                 <input type="text" maxlength="1" class="input-otp cash-otp-box" style="width:50px;height:56px;font-size:1.5rem;text-align:center;" autocomplete="off">
                 <input type="text" maxlength="1" class="input-otp cash-otp-box" style="width:50px;height:56px;font-size:1.5rem;text-align:center;" autocomplete="off">
                 <input type="text" maxlength="1" class="input-otp cash-otp-box" style="width:50px;height:56px;font-size:1.5rem;text-align:center;" autocomplete="off">
                 <input type="text" maxlength="1" class="input-otp cash-otp-box" style="width:50px;height:56px;font-size:1.5rem;text-align:center;" autocomplete="off">
               </div>
-              <small class="text-muted-soft d-block mt-2 text-center">Ask tenant for the 4-digit OTP sent to their WhatsApp, SMS or email</small>
+              <div class="d-flex align-items-start gap-2 mt-3 p-2 px-3 rounded-3" style="background:var(--lk-green-50);border:1px solid var(--lk-green-200);">
+                <i class="bi bi-cash-coin mt-1"></i>
+                <div class="small"><strong>Take the cash first, then ask for the code.</strong> The tenant received a 4-digit code on their phone (WhatsApp or SMS; e-mail only if that fails). It is meant for you: the tenant gives it to you once they hand over the cash. It confirms the payment.</div>
+              </div>
             </div>
           </div>
         </form>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-brand" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" class="btn btn-brand" id="requestCashOtpBtn">Request OTP <i class="bi bi-envelope ms-1"></i></button>
+        <button type="button" class="btn btn-brand" id="requestCashOtpBtn">Send code to tenant <i class="bi bi-send ms-1"></i></button>
         <button type="button" class="btn btn-success d-none" id="verifyCashBtn">Verify & Complete <i class="bi bi-check-circle ms-1"></i></button>
       </div>
     </div>

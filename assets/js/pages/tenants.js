@@ -720,7 +720,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         } catch (error) {
             const tbody = document.getElementById("tenantsTbody");
-            if (tbody) tbody.innerHTML = `<tr><td colspan="16" class="text-center py-5 text-danger">Failed to load tenants. Please try again.</td></tr>`;
+            if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="text-center py-5 text-danger">Failed to load tenants. Please try again.</td></tr>`;
             showToast("Error loading tenants: " + error.message, "danger");
         }
     }
@@ -991,6 +991,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!tbody) return;
 
         updateFilterHeading(tenants.length);
+        window.__tenantsShown = tenants;
 
         if (tenants.length === 0) {
             tbody.innerHTML = '';
@@ -1040,38 +1041,48 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             const X = LKUI.esc;
+            const initials = String(t.full_name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?';
+            const phone = ((t.country_code || '') + ' ' + (t.phone || '')).trim();
+            const agree = t.agreement_status === 'accepted' ? '<span class="chip chip-green" title="Agreement accepted"><i class="bi bi-file-earmark-check"></i>Agreement</span>'
+                : t.agreement_status === 'pending' ? '<span class="chip chip-red" title="Agreement not accepted yet"><i class="bi bi-file-earmark-x"></i>Agreement</span>' : '';
+            const efrroChip = t.residency === 'international' ? efrroStatus : '';
+            const stayBits = [t.room_number ? `Room ${X(t.room_number)}` : null, t.period_of_stay ? `${t.period_of_stay} month${Number(t.period_of_stay) === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ');
+            const acts = [
+                canViewTenants ? { icon: 'bi-eye', label: 'View', tone: 'view', primary: true, attrs: `onclick="viewTenant('${X(t.id)}')"` } : null,
+                { icon: 'bi-receipt', label: 'Bills', tone: 'doc', primary: true, href: `bills.html?q=${encodeURIComponent(t.full_name || '')}` },
+                canEditTenants ? { icon: 'bi-pencil', label: 'Edit', tone: 'edit', primary: true, attrs: `onclick="editTenant('${X(t.id)}')"` } : null,
+                Permissions.canView('receipts') ? { icon: 'bi-receipt-cutoff', label: 'Create receipt', tone: 'doc', href: `receipts.html?tenant=${encodeURIComponent(t.id)}` } : null,
+                t.agreement_status === 'accepted' ? { icon: 'bi-file-earmark-pdf', label: 'Agreement PDF', tone: 'doc', attrs: `onclick="downloadTenantAgreement('${X(t.id)}')"` } : null,
+                window.LK_IS_SUPER_ADMIN ? { icon: 'bi-key', label: 'Reset password', tone: 'sec', attrs: `onclick="resetTenantPassword('${X(t.id)}')"` } : null,
+                canEditTenants ? (Number(t.is_blocked) === 1
+                    ? { icon: 'bi-unlock', label: 'Unblock tenant', tone: 'warn', attrs: `onclick="unblockTenant('${X(t.id)}')"` }
+                    : { icon: 'bi-slash-circle', label: 'Block tenant', tone: 'warn', attrs: `onclick="blockTenant('${X(t.id)}')"` }) : null,
+                canDeleteTenants ? { divider: true } : null,
+                canDeleteTenants ? { icon: 'bi-box-arrow-right', label: 'Check out', tone: 'danger', attrs: `onclick="checkoutTenant('${X(t.id)}')"` } : null,
+                canDeleteTenants ? { icon: 'bi-archive', label: 'Archive', tone: 'danger', attrs: `onclick="archiveTenant('${X(t.id)}')"` } : null
+            ];
             return `
             <tr data-id="${X(t.id)}">
-                <td>
-                    <span class="name-link" onclick="openDocs('${X(t.id)}')">${X(t.full_name) || '—'}</span>${Number(t.is_blocked) === 1 ? ` <span class="chip chip-red" title="${X(t.block_reason || '')}"><i class="bi bi-slash-circle"></i> Blocked</span>` : ''}
-                    <div class="small text-muted-soft">${X(t.email) || '—'}</div><div class="small text-muted-soft"><i class="bi bi-telephone me-1"></i>${X(((t.country_code || '') + ' ' + (t.phone || '')).trim()) || '—'}</div>
+                <td data-label="Tenant">
+                    <div class="person">
+                        <span class="avatar-circle" aria-hidden="true">${X(initials)}</span>
+                        <div class="person-body cell-stack">
+                            <span class="cs-main"><span class="name-link" onclick="openDocs('${X(t.id)}')">${X(t.full_name) || '—'}</span>${Number(t.is_blocked) === 1 ? ` <span class="chip chip-red" title="${X(t.block_reason || '')}"><i class="bi bi-slash-circle"></i>Blocked</span>` : ''}</span>
+                            <span class="cs-sub ellip" title="${X(t.email || '')}"><i class="bi bi-envelope"></i> ${X(t.email) || '—'}</span>
+                            <span class="cs-sub"><i class="bi bi-telephone"></i> ${X(phone) || '—'}</span>
+                        </div>
+                    </div>
                 </td>
-                <td>${X(t.pg_name) || '—'}</td>
-                <td>${X(t.room_number) || '—'}</td>
-                <td>${t.period_of_stay ? `${t.period_of_stay} Month${Number(t.period_of_stay) === 1 ? '' : 's'}` : '—'}</td>
-                <td>${t.agreement_status === 'accepted' ? '<span class="chip chip-green">Accepted</span>' : t.agreement_status === 'pending' ? '<span class="chip chip-red">Pending</span>' : '<span class="chip chip-gray">Not Required</span>'}</td>
-                <td>${fmtINR(t.rent || 0)}</td>
-                <td>${fmtINR(t.security_fee || 0)}</td>
-                <td>${X(t.nationality) || '—'}</td>
-                <td style="text-transform:capitalize">${X(t.gender) || '—'}</td>
-                <td>${t.payment_date ? "Day " + t.payment_date : "—"}</td>
-                <td>${arrivalDate}</td>
-                <td>${efrroStatus}</td>
-                <td><span class="chip ${statusChip}">${statusLabel}</span></td>
-                <td>${appChip}</td>
-                <td>${LKUI.seen(t._last_app_activity, { never: 'Never opened' })}</td>
-                <td class="text-end"><div class="tenant-actions">
-                    ${canViewTenants ? `<button class="btn-icon" title="View complete details" onclick="viewTenant('${X(t.id)}')"><i class="bi bi-eye"></i></button>` : ''}
-                    <a class="btn-icon" title="View bills" href="bills.html?q=${encodeURIComponent(t.full_name || '')}"><i class="bi bi-receipt"></i></a>
-                    ${t.agreement_status === 'accepted' ? `<button class="btn-icon" title="Download current accepted agreement PDF" onclick="downloadTenantAgreement('${t.id}')"><i class="bi bi-file-earmark-pdf"></i></button>` : ''}
-                    ${canEditTenants ? `<button class="btn-icon" title="Edit" onclick="editTenant('${t.id}')"><i class="bi bi-pencil"></i></button>` : ''}
-                    ${canEditTenants ? (Number(t.is_blocked) === 1
-                        ? `<button class="btn-icon" title="Unblock tenant" onclick="unblockTenant('${t.id}')"><i class="bi bi-unlock"></i></button>`
-                        : `<button class="btn-icon" title="Block tenant" onclick="blockTenant('${t.id}')"><i class="bi bi-slash-circle"></i></button>`) : ''}
-                    ${window.LK_IS_SUPER_ADMIN ? `<button class="btn-icon" title="Reset password (sends new login details)" onclick="resetTenantPassword('${t.id}')"><i class="bi bi-key"></i></button>` : ''}
-                    ${canDeleteTenants ? `<button class="btn-icon" title="Check Out" onclick="checkoutTenant('${t.id}')"><i class="bi bi-box-arrow-right"></i></button>
-                    <button class="btn-icon" title="Archive" onclick="archiveTenant('${t.id}')"><i class="bi bi-archive"></i></button>` : ''}
+                <td data-label="Stay"><div class="cell-stack">
+                    <span class="cs-main">${X(t.pg_name) || '—'}</span>
+                    <span class="cs-sub">${stayBits || '—'}</span>
+                    <span class="cs-sub">${t.arrival_date ? `Arrived ${arrivalDate}` : ''}${t.payment_date ? `${t.arrival_date ? ' · ' : ''}Rent due day ${X(t.payment_date)}` : ''}</span>
                 </div></td>
+                <td data-label="Rent &amp; deposit"><dl class="mini-kv mb-0"><dt>Rent</dt><dd>${fmtINR(t.rent || 0)}</dd><dt>Deposit</dt><dd>${fmtINR(t.security_fee || 0)}</dd></dl></td>
+                <td data-label="Status"><div class="cell-stack"><div class="cell-chips"><span class="chip ${statusChip}">${statusLabel}</span>${agree}${efrroChip}</div>
+                    <span class="cs-sub">${X(t.gender ? String(t.gender).charAt(0).toUpperCase() + String(t.gender).slice(1) : '')}${t.gender && t.nationality ? ' · ' : ''}${X(t.nationality || '')}</span></div></td>
+                <td data-label="App"><div class="cell-stack"><div class="cell-chips">${appChip}</div><span class="cs-sub">${LKUI.seen(t._last_app_activity, { never: 'Never opened' })}</span></div></td>
+                <td class="text-end col-actions" data-label="Actions" data-lk-acts="1">${LKUI.actions(acts)}</td>
             </tr>`;
         }).join("");
     }
@@ -2525,8 +2536,18 @@ document.addEventListener("DOMContentLoaded", () => {
     // ============================================
     // TABLE KIT: sorting, paging, column toggle, CSV, bulk selection
     // ============================================
+    // Full-detail CSV from the data (the table itself shows grouped columns)
+    document.getElementById('tenantsExportBtn')?.addEventListener('click', () => {
+        const rows = window.__tenantsShown || allTenants || [];
+        if (!rows.length) { LKUI.toast('There are no tenants to export.', 'warning'); return; }
+        const head = ['Name', 'Email', 'Phone', 'PG', 'Room', 'Period of stay (months)', 'Agreement', 'Rent', 'Security fee', 'Nationality', 'Gender', 'Payment day', 'Arrival date', 'e-FRRO till', 'Bill status', 'Last seen in app'];
+        const out = [head].concat(rows.map(t => [t.full_name, t.email, ((t.country_code || '') + ' ' + (t.phone || '')).trim(), t.pg_name, t.room_number, t.period_of_stay, t.agreement_status, t.rent, t.security_fee, t.nationality, t.gender, t.payment_date, t.arrival_date ? formatDate(t.arrival_date) : '', t.efrro_till ? formatDate(t.efrro_till) : '', String(t.bill_status || '').replace(/_/g, ' '), t._last_app_activity ? formatDateTime(t._last_app_activity) : '']));
+        LKUI.downloadCSV(out, `tenants-${new Date().toISOString().slice(0, 10)}.csv`);
+        LKUI.toast(`Exported ${rows.length} tenant${rows.length === 1 ? '' : 's'}`, 'success');
+    });
+
     LKUI.table('#tenantsTable', {
-        key: 'tenants', noun: 'tenant', csv: 'tenants', skipCols: [15],
+        key: 'tenants', noun: 'tenant', skipCols: [5],
         bulk: {
             idOf: tr => tr.dataset.id,
             actions: [

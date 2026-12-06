@@ -14,6 +14,8 @@ document.addEventListener("DOMContentLoaded", () => {
         { key: "feedbacks", label: "Feedbacks" },
         { key: "activity_logs", label: "Activity Tracking" },
         { key: "conversations", label: "Conversations (WhatsApp)" },
+        { key: "receipts", label: "Receipts" },
+        { key: "stories", label: "Stories (tenant app)" },
         { key: "ads", label: "Advertisements" },
         { key: "about_livinkey", label: "About Livinkey / Notices" }
     ];

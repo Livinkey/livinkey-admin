@@ -106,6 +106,7 @@ const NAV_GROUPS = [
         { key: 'proofs', label: 'Payment proofs', icon: 'bi-file-earmark-check', href: 'bills.html#proofs', permission: 'bills', badgeId: 'menuBadge_proofs' },
         { key: 'meter_readings', label: 'Meter readings', icon: 'bi-speedometer2', href: 'meter-readings.html', permission: 'bills' },
         { key: 'payments', label: 'Payments', icon: 'bi-credit-card', href: 'payments.html', permission: 'bills', badgeId: 'menuBadge_payments' },
+        { key: 'receipts', label: 'Receipts', icon: 'bi-receipt', href: 'receipts.html', permission: 'receipts' },
         { key: 'expenses', label: 'Expenses', icon: 'bi-wallet2', href: 'expenses.html', permission: 'expenses' }
     ]},
     { label: 'Property', items: [
@@ -119,6 +120,7 @@ const NAV_GROUPS = [
     ]},
     { label: 'Communication', items: [
         { key: 'notifications', label: 'Send notifications', icon: 'bi-megaphone-fill', href: 'notifications.html', permission: 'tenants', badgeId: 'notifMenuBadge' },
+        { key: 'stories', label: 'Stories', icon: 'bi-collection-play-fill', href: 'stories.html', permission: 'stories' },
         { key: 'conversations', label: 'Conversations', icon: 'bi-whatsapp', href: 'conversations.html', permission: 'conversations', badgeId: 'convMenuBadge' },
         { key: 'feedbacks', label: 'Feedback', icon: 'bi-chat-dots-fill', href: 'feedbacks.html', permission: 'feedbacks', badgeId: 'menuBadge_feedbacks' }
     ]},

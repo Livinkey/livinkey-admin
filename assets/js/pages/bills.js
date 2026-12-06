@@ -892,7 +892,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const otpBtn = document.getElementById("requestCashOtpBtn");
         const verifyBtn = document.getElementById("verifyCashBtn");
         if (otpBtn) {
-            otpBtn.innerHTML = '<i class="bi bi-envelope me-1"></i>Request OTP';
+            otpBtn.innerHTML = '<i class="bi bi-send me-1"></i>Send code to tenant';
             otpBtn.disabled = false;
             otpBtn.classList.remove('d-none');
         }
@@ -931,7 +931,7 @@ document.addEventListener("DOMContentLoaded", () => {
             });
 
             if (res.success) {
-                showToast(res.message || "OTP sent to the tenant (WhatsApp, SMS or email).", "success");
+                showToast(res.message || "Code sent to the tenant's phone. Ask them for it once you have the cash.", "success");
                 document.getElementById("cashOtpSection").classList.remove("d-none");
                 resetCashOtpBoxes();
 

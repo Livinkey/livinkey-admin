@@ -1534,3 +1534,101 @@ a.btn.is-loading { pointer-events: none; }
   background: rgba(127,127,127,.2); font-size: .72rem; line-height: 1.3rem; text-align: center;
 }
 .filter-pill.active .lk-pill-count { background: rgba(255,255,255,.28); }
+
+
+/* =====================================================================
+   v3 · Professional tables, coloured actions, toolbars, responsive cards
+   ===================================================================== */
+:root{
+  --tone-view-bg:rgba(37,99,235,.10);   --tone-view-fg:#1d4ed8;
+  --tone-edit-bg:rgba(217,119,6,.12);   --tone-edit-fg:#b45309;
+  --tone-doc-bg:rgba(22,163,74,.12);    --tone-doc-fg:#15803d;
+  --tone-send-bg:rgba(13,148,136,.12);  --tone-send-fg:#0f766e;
+  --tone-sec-bg:rgba(124,58,237,.11);   --tone-sec-fg:#6d28d9;
+  --tone-warn-bg:rgba(234,88,12,.12);   --tone-warn-fg:#c2410c;
+  --tone-danger-bg:rgba(220,38,38,.10); --tone-danger-fg:#b91c1c;
+  --tone-neutral-bg:rgba(100,116,139,.12); --tone-neutral-fg:#475569;
+}
+html[data-theme="dark"]{
+  --tone-view-fg:#8db4ff; --tone-edit-fg:#fbbf6a; --tone-doc-fg:#6ee7a0; --tone-send-fg:#5eead4;
+  --tone-sec-fg:#c4b0ff; --tone-warn-fg:#fdba74; --tone-danger-fg:#fca5a5; --tone-neutral-fg:#cbd5e1;
+}
+.tone-view{--tb:var(--tone-view-bg);--tf:var(--tone-view-fg)} .tone-edit{--tb:var(--tone-edit-bg);--tf:var(--tone-edit-fg)}
+.tone-doc{--tb:var(--tone-doc-bg);--tf:var(--tone-doc-fg)}   .tone-send{--tb:var(--tone-send-bg);--tf:var(--tone-send-fg)}
+.tone-sec{--tb:var(--tone-sec-bg);--tf:var(--tone-sec-fg)}   .tone-warn{--tb:var(--tone-warn-bg);--tf:var(--tone-warn-fg)}
+.tone-danger{--tb:var(--tone-danger-bg);--tf:var(--tone-danger-fg)} .tone-neutral{--tb:var(--tone-neutral-bg);--tf:var(--tone-neutral-fg)}
+
+/* action group: a few tinted icon buttons + one "more" menu */
+.lk-acts{display:inline-flex; align-items:center; justify-content:flex-end; gap:.35rem; flex-wrap:nowrap;}
+.lk-act{width:34px; height:34px; padding:0; border:1px solid transparent; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; gap:.4rem; background:var(--tb,var(--tone-neutral-bg)); color:var(--tf,var(--tone-neutral-fg)); font-size:.95rem; line-height:1; transition:transform .12s, box-shadow .12s, border-color .12s; cursor:pointer; text-decoration:none;}
+.lk-act:hover{border-color:var(--tf); transform:translateY(-1px); color:var(--tf);}
+.lk-act:active{transform:scale(.94);}
+.lk-act .lk-act-label{display:none; font-size:.8rem; font-weight:650;}
+.lk-act-more{--tb:var(--tone-neutral-bg); --tf:var(--tone-neutral-fg);}
+.lk-act-menu{min-width:210px; padding:.35rem; border-radius:12px; border:1px solid var(--border); box-shadow:var(--shadow-lg,0 12px 32px rgba(0,0,0,.16));}
+.lk-act-menu .dropdown-item{display:flex; align-items:center; gap:.65rem; padding:.5rem .65rem; border-radius:8px; font-size:.86rem; font-weight:550; color:var(--ink); width:100%; background:none; border:0; text-align:left;}
+.lk-act-menu .dropdown-item i{width:26px; height:26px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; background:var(--tb,var(--tone-neutral-bg)); color:var(--tf,var(--tone-neutral-fg)); font-size:.9rem; flex-shrink:0;}
+.lk-act-menu .dropdown-item.tone-danger{color:var(--tone-danger-fg);}
+.lk-act-menu .dropdown-item:hover{background:var(--surface-2);}
+.lk-act-menu .dropdown-divider{margin:.3rem .2rem;}
+/* existing icon buttons that were moved into a menu by LKUI.compactActions */
+.lk-act-menu .btn-icon{width:100%; height:auto; justify-content:flex-start; gap:.65rem; padding:.5rem .65rem; border:0; background:none; border-radius:8px; font-size:.86rem; font-weight:550; color:var(--ink); text-align:left;}
+.lk-act-menu .btn-icon:hover{background:var(--surface-2); color:var(--ink);}
+.lk-act-menu .btn-icon > i{width:26px; height:26px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; background:var(--tb,var(--tone-neutral-bg)); color:var(--tf,var(--tone-neutral-fg)); font-size:.9rem; flex-shrink:0;}
+/* tinted look for the buttons that stay visible */
+.lk-acts > .btn-icon{width:34px; height:34px; border-radius:10px; border-color:transparent; background:var(--tb,var(--tone-neutral-bg)); color:var(--tf,var(--tone-neutral-fg));}
+.lk-acts > .btn-icon:hover{border-color:var(--tf); background:var(--tb); color:var(--tf);}
+
+/* toolbar above a table: title row, then one tidy filter row (search never sits inside the data) */
+.lk-pagehead{display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin-bottom:1rem;}
+.lk-pagehead h5{margin:0;}
+.lk-filterbar{display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; padding:.7rem; margin-bottom:1rem; border:1px solid var(--border); border-radius:14px; background:var(--surface-2);}
+.lk-filterbar .lk-search{position:relative; flex:1 1 260px; min-width:0;}
+.lk-filterbar .lk-search > i{position:absolute; left:.85rem; top:50%; transform:translateY(-50%); color:var(--faint); pointer-events:none;}
+.lk-filterbar .lk-search input{width:100%!important; padding-left:2.3rem; border-radius:10px; background:var(--surface);}
+.lk-filterbar .form-select,.lk-filterbar .btn{border-radius:10px;}
+.lk-filterbar .lk-sep{width:1px; align-self:stretch; background:var(--border); margin:.1rem .2rem;}
+@media (max-width:575px){ .lk-filterbar{padding:.6rem;} .lk-filterbar .lk-sep{display:none;} .lk-filterbar > *{flex:1 1 100%;} .lk-filterbar .lk-search{flex-basis:100%;} .lk-filterbar .pg-filter-container{width:100%;} }
+
+/* table polish */
+.data-table.lk-pro thead th{background:var(--surface-2); font-size:.68rem;}
+.data-table.lk-pro tbody td{padding:.85rem .85rem; vertical-align:top;}
+.cell-stack{display:flex; flex-direction:column; gap:.15rem; min-width:0;}
+.cell-stack .cs-main{font-weight:650; color:var(--ink);}
+.cell-stack .cs-sub{font-size:.78rem; color:var(--muted); display:flex; align-items:center; gap:.35rem; flex-wrap:wrap;}
+.cell-stack .cs-sub.ellip{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:230px; display:block;}
+.cell-chips{display:flex; gap:.3rem; flex-wrap:wrap;}
+.mini-kv{display:grid; grid-template-columns:auto 1fr; gap:.1rem .65rem; font-size:.82rem; align-items:baseline;}
+.mini-kv dt{font-weight:600; color:var(--muted); font-size:.72rem; margin:0;} .mini-kv dd{margin:0; font-weight:650; text-align:right;}
+.person{display:flex; align-items:flex-start; gap:.7rem; min-width:0;}
+.person .avatar-circle{width:38px; height:38px; font-size:.82rem; margin-top:.1rem;}
+.person .person-body{min-width:0;}
+
+/* Tenants table (6 grouped columns) -> cards on phones */
+@media (max-width:767px){
+  .tenants-v2.lk-stack tbody tr{padding:.85rem .9rem .7rem; border-radius:16px;}
+  .tenants-v2.lk-stack tbody td{padding:.45rem 0; align-items:center;}
+  .tenants-v2.lk-stack tbody td:first-child{display:block; text-align:left; border-bottom:1px solid var(--border); padding-bottom:.7rem; margin-bottom:.2rem;}
+  .tenants-v2.lk-stack tbody td:first-child::before{display:none;}
+  .tenants-v2.lk-stack tbody td .cell-stack{align-items:flex-end; text-align:right;}
+  .tenants-v2.lk-stack tbody td:first-child .cell-stack,.tenants-v2.lk-stack tbody td:first-child .person{align-items:flex-start; text-align:left;}
+  .tenants-v2.lk-stack tbody td .cell-chips{justify-content:flex-end;}
+  .tenants-v2.lk-stack tbody td.col-actions{display:block; border-bottom:none; padding-top:.7rem; margin-top:.2rem; border-top:1px solid var(--border);}
+  .tenants-v2.lk-stack tbody td.col-actions::before{display:none;}
+  .tenants-v2.lk-stack .lk-acts{width:100%; justify-content:space-between;}
+  .tenants-v2.lk-stack .lk-acts .lk-act{flex:1 1 0; width:auto; height:40px;}
+  .tenants-v2.lk-stack .lk-acts .lk-act .lk-act-label{display:inline;}
+  .tenants-v2.lk-stack .lk-acts .lk-act-more{flex:0 0 44px;}
+  .tenants-v2.lk-stack .lk-acts .lk-act-more .lk-act-label{display:none;}
+  .tenants-v2 .cs-sub.ellip{max-width:60vw;}
+}
+/* generic stacked tables: keep action cells compact on phones too */
+@media (max-width:767px){
+  .data-table.lk-stack tbody td .lk-acts{justify-content:flex-end;}
+  .data-table.lk-stack tbody td:last-child .lk-acts .lk-act{width:40px; height:40px;}
+}
+/* keep dropdown menus above sticky headers and inside scroll containers */
+.table-responsive{overflow:visible;}
+@media (min-width:768px){ .table-responsive{overflow-x:auto; overflow-y:visible;} .table-responsive:has(.dropdown-menu.show){overflow:visible;} }
+.lk-act-menu .btn-icon .lk-menu-label{font-size:.86rem; font-weight:550;}
+.lk-acts > .btn-icon .lk-menu-label{display:none;}

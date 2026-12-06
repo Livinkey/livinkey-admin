@@ -260,48 +260,43 @@
       <div class="row g-3 mb-4" id="tenantStats"></div>
 
       <div class="section-card fade-in">
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+        <div class="lk-pagehead">
           <div>
-            <h5 class="mb-0">All Tenants</h5>
-            <p class="text-muted-soft small mb-0">Search and manage every resident tenant of your property.</p>
+            <h5>All Tenants</h5>
+            <p class="text-muted-soft small mb-0">Search and manage every resident of your properties.</p>
           </div>
-          <div class="d-flex align-items-center gap-2 flex-wrap">
-            <!-- PG Filter -->
-            <div class="pg-filter-container">
-              <span class="pg-filter-label"><i class="bi bi-building me-1"></i>PG:</span>
-              <select class="pg-filter-select" id="pgFilter">
-                <option value="all">All PGs</option>
-              </select>
-              <button class="pg-filter-clear" id="pgFilterClear" title="Clear PG filter">
-                <i class="bi bi-x-lg"></i>
-              </button>
-            </div>
-            <!-- Pending Docs Filter -->
-            <button class="btn btn-outline-brand btn-sm pending-docs-filter-btn" id="pendingDocsFilter">
-              <i class="bi bi-file-earmark-text me-1"></i>Pending Docs
-              <span class="pending-docs-badge" id="pendingDocsBadge">0</span>
-            </button>
-            <!-- Search -->
-            <div class="table-search">
-              <i class="bi bi-search"></i>
-              <input type="text" class="form-control" style="width:280px;max-width:100%" id="tenantSearch" placeholder="Search name, room, nationality or rent  ( / )">
-            </div>
-            <button class="btn-fab" data-bs-toggle="modal" data-bs-target="#addTenantModal" title="Add new tenant">
-              <i class="bi bi-plus-lg"></i><span class="d-none d-sm-inline">Add tenant</span>
-            </button>
-          </div>
+          <button class="btn-fab" data-bs-toggle="modal" data-bs-target="#addTenantModal" title="Add new tenant">
+            <i class="bi bi-plus-lg"></i><span>Add tenant</span>
+          </button>
         </div>
-
+        <div class="lk-filterbar" role="search">
+          <div class="lk-search">
+            <i class="bi bi-search"></i>
+            <input type="text" class="form-control" id="tenantSearch" placeholder="Search name, room, phone, nationality or rent  ( / )" autocomplete="off">
+          </div>
+          <div class="pg-filter-container">
+            <select class="pg-filter-select" id="pgFilter" aria-label="Filter by PG">
+              <option value="all">All PGs</option>
+            </select>
+            <button class="pg-filter-clear" id="pgFilterClear" title="Clear PG filter" aria-label="Clear PG filter"><i class="bi bi-x-lg"></i></button>
+          </div>
+          <span class="lk-sep"></span>
+          <button class="btn btn-outline-brand btn-sm pending-docs-filter-btn" id="pendingDocsFilter">
+            <i class="bi bi-file-earmark-text me-1"></i>Pending docs
+            <span class="pending-docs-badge" id="pendingDocsBadge">0</span>
+          </button>
+          <button class="btn btn-outline-brand btn-sm" id="tenantsExportBtn" type="button"><i class="bi bi-filetype-csv me-1"></i>Export</button>
+        </div>
         <div id="tenantFilterHeading" class="filter-heading d-none" aria-live="polite"></div>
 
         <div class="table-responsive">
-          <table class="data-table" id="tenantsTable">
+          <table class="data-table lk-pro tenants-v2" id="tenantsTable">
             <thead>
               <tr>
-                <th>Name</th><th>PG</th><th>Room No</th><th>Period of Stay</th><th>Agreement</th><th>Rent</th><th>Security Fee</th><th>Nationality</th><th>Gender</th><th>Payment Date</th><th>Arrival Date</th><th>e-FRRO</th><th>Bill Status</th><th>App Status</th><th>Last seen in app</th><th class="text-end">Actions</th>
+                <th>Tenant</th><th>Stay</th><th>Rent &amp; deposit</th><th>Status</th><th>App</th><th class="text-end no-sort">Actions</th>
               </tr>
             </thead>
-            <tbody id="tenantsTbody"><tr><td colspan="16" class="text-center py-5"><div class="page-loading-state" role="status"><div class="spinner-border text-brand spinner-border-sm" role="status" aria-hidden="true"></div><span>Loading tenants...</span></div></td></tr></tbody>
+            <tbody id="tenantsTbody"><tr><td colspan="6" class="text-center py-5"><div class="page-loading-state" role="status"><div class="spinner-border text-brand spinner-border-sm" role="status" aria-hidden="true"></div><span>Loading tenants...</span></div></td></tr></tbody>
           </table>
         </div>
         <div id="tenantsEmpty" class="empty-state d-none">
