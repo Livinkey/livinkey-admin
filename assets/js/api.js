@@ -1219,6 +1219,13 @@ const API = {
             apiRequest('/site-settings/manual-stats', 'PUT', data),
         getWebsite: () => apiRequest('/site-settings/website', 'GET'),
         updateWebsite: (data) => apiRequest('/site-settings/website', 'PUT', data)
+    },
+
+    // Super Admin only: cleaning limit + which WhatsApp/SMS/e-mail alerts this admin receives
+    appSettings: {
+        get: () => apiRequest('/app-settings', 'GET'),
+        updateMaintenance: (cleaning_limit) => apiRequest('/app-settings/maintenance', 'PUT', { cleaning_limit }),
+        updateMessageTypes: (patch) => apiRequest('/app-settings/message-types', 'PUT', patch)
     }
 };
 

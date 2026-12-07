@@ -9,10 +9,11 @@ document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('#stNav button').forEach(b => b.classList.toggle('active', b.dataset.pane === p));
         history.replaceState(null, '', '#' + p);
         if (p === 'system') loadHealth();
+        if (p === 'operations') loadOps();
     }
-    if (isSuper) $('navSystem').hidden = false;
+    if (isSuper) { $('navSystem').hidden = false; $('navOperations').hidden = false; }
     document.querySelectorAll('#stNav button').forEach(b => b.addEventListener('click', () => showPane(b.dataset.pane)));
-    const h = location.hash.slice(1); if (h && $('pane-' + h) && (h !== 'system' || isSuper)) showPane(h);
+    const h = location.hash.slice(1); if (h && $('pane-' + h) && ((h !== 'system' && h !== 'operations') || isSuper)) showPane(h);
 
     // ---- profile
     const name = s.name || 'Admin';
@@ -68,6 +69,45 @@ document.addEventListener('DOMContentLoaded', () => {
     $('prefRows').addEventListener('change', () => { LKUI.ls.set('lk_pref_pagesize', $('prefRows').value); LKUI.toast('Preference saved. Applies to tables on their next load.', 'success'); });
     $('prefCollapse').addEventListener('change', () => { const c = $('prefCollapse').checked; LKUI.ls.set('lk_sidebar_collapsed', c ? '1' : '0'); document.body.classList.toggle('sidebar-collapsed', c && window.matchMedia('(min-width:992px)').matches); });
     $('prefResetCols').addEventListener('click', () => { Object.keys(localStorage).filter(k => /^lk_tbl_.*_hidden$/.test(k)).forEach(k => localStorage.removeItem(k)); LKUI.toast('Table columns reset', 'success'); });
+
+    // ---- operations & alerts (super admin)
+    async function loadOps() {
+        if (!isSuper) return;
+        try {
+            const r = await API.appSettings.get(); if (!r.success) throw r;
+            const d = r.data;
+            $('opCleanLimit').value = d.maintenance.cleaning_limit;
+            $('opCleanLimit').min = d.maintenance.min; $('opCleanLimit').max = d.maintenance.max;
+            const groups = {};
+            d.message_types.forEach(t => { (groups[t.group] = groups[t.group] || []).push(t); });
+            $('opTypes').innerHTML = Object.entries(groups).map(([g, list]) => `
+              <div class="small fw-semibold text-muted-soft text-uppercase mb-1 mt-2" style="letter-spacing:.04em">${E(g)}</div>
+              ${list.map(t => `<div class="set-row"><div><div class="s-title">${E(t.label)}</div><div class="s-desc">${E(t.description)}</div></div>
+                <div class="s-ctl set-switch"><span class="small text-muted-soft" data-state="${E(t.key)}">${t.enabled ? 'On' : 'Off'}</span><div class="form-check form-switch m-0"><input class="form-check-input op-type" type="checkbox" role="switch" data-key="${E(t.key)}" aria-label="${E(t.label)}" ${t.enabled ? 'checked' : ''}></div></div></div>`).join('')}`).join('');
+        } catch (e) {
+            $('opTypes').innerHTML = `<div class="alert alert-danger mb-0">${E((e && e.message) || 'Could not load these settings. Is the backend updated to the new version?')}</div>`;
+        }
+    }
+    $('opCleanSave').addEventListener('click', async () => {
+        const v = Number($('opCleanLimit').value), err = $('opCleanErr'); err.textContent = '';
+        if (!Number.isInteger(v) || v < 1 || v > 100) { err.textContent = 'Enter a whole number between 1 and 100'; return; }
+        const btn = $('opCleanSave'); btn.disabled = true;
+        try {
+            const r = await API.appSettings.updateMaintenance(v); if (!r.success) throw r;
+            LKUI.toast(`Cleaning limit is now ${v} per day`, 'success');
+        } catch (e) { err.textContent = (e && e.message) || 'Could not save the limit'; }
+        finally { btn.disabled = false; }
+    });
+    $('opTypes').addEventListener('change', async (ev) => {
+        const cb = ev.target.closest('.op-type'); if (!cb) return;
+        const key = cb.dataset.key, on = cb.checked; cb.disabled = true;
+        try {
+            const r = await API.appSettings.updateMessageTypes({ [key]: on }); if (!r.success) throw r;
+            const st = document.querySelector(`[data-state="${key}"]`); if (st) st.textContent = on ? 'On' : 'Off';
+            LKUI.toast(on ? 'Message turned on' : 'Message turned off', 'success');
+        } catch (e) { cb.checked = !on; LKUI.toast((e && e.message) || 'Could not save', 'danger'); }
+        finally { cb.disabled = false; }
+    });
 
     // ---- system health
     const dur = (sec) => { const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60); return (d ? d + 'd ' : '') + (h ? h + 'h ' : '') + m + 'm'; };

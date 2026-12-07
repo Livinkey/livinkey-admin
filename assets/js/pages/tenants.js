@@ -1068,6 +1068,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         <span class="avatar-circle" aria-hidden="true">${X(initials)}</span>
                         <div class="person-body cell-stack">
                             <span class="cs-main"><span class="name-link" onclick="openDocs('${X(t.id)}')">${X(t.full_name) || '—'}</span>${Number(t.is_blocked) === 1 ? ` <span class="chip chip-red" title="${X(t.block_reason || '')}"><i class="bi bi-slash-circle"></i>Blocked</span>` : ''}</span>
+                            ${(t.gender || t.nationality) ? `<span class="cs-sub"><i class="bi bi-person-vcard"></i> ${X(t.gender ? String(t.gender).charAt(0).toUpperCase() + String(t.gender).slice(1) : '')}${t.gender && t.nationality ? ' · ' : ''}${X(t.nationality || '')}</span>` : ''}
                             <span class="cs-sub ellip" title="${X(t.email || '')}"><i class="bi bi-envelope"></i> ${X(t.email) || '—'}</span>
                             <span class="cs-sub"><i class="bi bi-telephone"></i> ${X(phone) || '—'}</span>
                         </div>
@@ -1079,8 +1080,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     <span class="cs-sub">${t.arrival_date ? `Arrived ${arrivalDate}` : ''}${t.payment_date ? `${t.arrival_date ? ' · ' : ''}Rent due day ${X(t.payment_date)}` : ''}</span>
                 </div></td>
                 <td data-label="Rent &amp; deposit"><dl class="mini-kv mb-0"><dt>Rent</dt><dd>${fmtINR(t.rent || 0)}</dd><dt>Deposit</dt><dd>${fmtINR(t.security_fee || 0)}</dd></dl></td>
-                <td data-label="Status"><div class="cell-stack"><div class="cell-chips"><span class="chip ${statusChip}">${statusLabel}</span>${agree}${efrroChip}</div>
-                    <span class="cs-sub">${X(t.gender ? String(t.gender).charAt(0).toUpperCase() + String(t.gender).slice(1) : '')}${t.gender && t.nationality ? ' · ' : ''}${X(t.nationality || '')}</span></div></td>
+                <td data-label="Status"><div class="cell-stack"><div class="cell-chips"><span class="chip ${statusChip}">${statusLabel}</span>${agree}${efrroChip}</div></div></td>
                 <td data-label="App"><div class="cell-stack"><div class="cell-chips">${appChip}</div><span class="cs-sub">${LKUI.seen(t._last_app_activity, { never: 'Never opened' })}</span></div></td>
                 <td class="text-end col-actions" data-label="Actions" data-lk-acts="1">${LKUI.actions(acts)}</td>
             </tr>`;

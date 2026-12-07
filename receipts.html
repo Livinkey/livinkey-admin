@@ -69,7 +69,7 @@
             <tbody id="rcTbody"><tr><td colspan="6" class="text-center py-5"><div class="page-loading-state"><div class="spinner-border spinner-border-sm"></div><span>Loading receipts...</span></div></td></tr></tbody>
           </table>
         </div>
-        <div id="rcEmpty" class="empty-state d-none"><i class="bi bi-receipt"></i><p class="mb-1 fw-semibold">No receipts yet</p><p class="small mb-3">Create your first receipt. It takes under a minute.</p><button class="btn btn-brand" id="rcEmptyNew" type="button"><i class="bi bi-plus-lg me-1"></i>New receipt</button></div>
+        <div id="rcEmpty" class="empty-state d-none"><i class="bi bi-file-earmark-check"></i><p class="mb-1 fw-semibold">No receipts yet</p><p class="small mb-3">Create your first receipt. It takes under a minute.</p><button class="btn btn-brand" id="rcEmptyNew" type="button"><i class="bi bi-plus-lg me-1"></i>New receipt</button></div>
         <div class="d-flex align-items-center justify-content-between mt-3 small text-muted-soft" id="rcPager"></div>
       </div>
 
@@ -132,13 +132,9 @@
               <div class="rc-sec-title"><i class="bi bi-list-ol"></i>Particulars</div>
               <div id="rcItems"></div>
               <button type="button" class="btn btn-outline-brand btn-sm mb-3" id="rcAddItem"><i class="bi bi-plus-lg me-1"></i>Add a line</button>
-              <div class="form-check form-switch mb-1" id="rcEarlierWrap">
-                <input class="form-check-input" type="checkbox" role="switch" id="rcEarlier">
-                <label class="form-check-label fw-semibold" for="rcEarlier">The booking amount was already received earlier</label>
-              </div>
-              <div class="form-text mb-3" id="rcEarlierHelp"></div>
+              <div class="alert alert-light border small py-2 px-3 mb-3 d-none" id="rcEarlierWrap"><i class="bi bi-info-circle me-1"></i><span id="rcEarlierHelp"></span></div>
               <div class="row g-2 mb-3">
-                <div class="col-md-6"><label class="form-label small mb-1">Other amount received now</label><input type="number" min="0" step="0.01" class="form-control" id="rcReceived" placeholder="0"></div>
+                <div class="col-md-6"><label class="form-label small mb-1">Amount received now (besides the booking amount)</label><input type="number" min="0" step="0.01" class="form-control" id="rcReceived" placeholder="0"></div>
                 <div class="col-md-6"><label class="form-label small mb-1">Payment mode</label>
                   <select class="form-select" id="rcMode2"><option value="">Not specified</option><option>Cash</option><option>UPI</option><option>Bank transfer</option><option>Card</option><option>Cheque</option></select></div>
               </div>
@@ -197,7 +193,7 @@
       <div class="modal-header"><h5 class="modal-title"><i class="bi bi-sliders me-2"></i>Receipt settings</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
       <div class="modal-body">
         <div class="row g-3">
-          <div class="col-12"><label class="form-label small mb-1">Address under the logo</label><input class="form-control" id="stAddress" maxlength="255"></div>
+          <div class="col-12"><label class="form-label small mb-1">Company details beside the logo <span class="text-muted-soft">(one line per row; name, GSTIN, PAN, address - no phone)</span></label><textarea class="form-control" id="stAddress" rows="6" maxlength="255"></textarea></div>
           <div class="col-12"><label class="form-label small mb-1">Footer line (website, e-mail, phones)</label><input class="form-control" id="stContact" maxlength="255"></div>
           <div class="col-12"><label class="form-label small mb-1">Terms printed on every receipt <span class="text-muted-soft">(one per line, up to 3)</span></label><textarea class="form-control" id="stTerms" rows="4"></textarea></div>
           <div class="col-md-6"><label class="form-label small mb-1">Signatory label</label><input class="form-control" id="stLabel" maxlength="80"></div>

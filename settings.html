@@ -28,6 +28,7 @@
           <button class="active" data-pane="profile"><i class="bi bi-person-circle"></i>Profile &amp; security</button>
           <button data-pane="access"><i class="bi bi-key"></i>My access</button>
           <button data-pane="preferences"><i class="bi bi-sliders"></i>Preferences</button>
+          <button data-pane="operations" id="navOperations" hidden><i class="bi bi-toggles"></i>Operations &amp; alerts</button>
           <button data-pane="system" id="navSystem" hidden><i class="bi bi-heart-pulse"></i>System health</button>
           <button data-pane="shortcuts"><i class="bi bi-command"></i>Shortcuts</button>
         </nav>
@@ -66,6 +67,16 @@
               <div class="s-ctl set-switch"><span></span><div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" id="prefCollapse"></div></div></div>
             <div class="set-row"><div><div class="s-title">Reset table layouts</div><div class="s-desc">Show every hidden column again on all tables.</div></div>
               <div class="s-ctl"><button class="btn btn-outline-brand btn-sm" id="prefResetCols" type="button">Reset columns</button></div></div>
+          </div>
+
+          <div class="settings-pane section-card" id="pane-operations">
+            <div class="card-head"><div><h5>Maintenance limit</h5><p>Only <strong>Cleaning</strong> requests are limited per day. Electrician, Plumber and every other service have no limit.</p></div></div>
+            <div class="set-row"><div><div class="s-title">Cleaning requests per day</div><div class="s-desc">Maximum Cleaning requests accepted for the same service date. When a date is full, tenants must pick another date. Default is 3.</div></div>
+              <div class="s-ctl"><div class="input-group" style="max-width:240px"><input type="number" class="form-control" id="opCleanLimit" min="1" max="100" step="1" inputmode="numeric"><button class="btn btn-brand" type="button" id="opCleanSave">Save</button></div><div class="invalid-feedback d-block text-danger small" id="opCleanErr"></div></div></div>
+
+            <hr class="my-4">
+            <div class="card-head"><div><h5>My alert messages</h5><p>Choose which WhatsApp / SMS / e-mail messages are sent to <strong>your</strong> number and e-mail. In-app notifications in the bell are not affected. Login and password messages can never be switched off.</p></div></div>
+            <div id="opTypes"><div class="sk sk-block"></div></div>
           </div>
 
           <div class="settings-pane section-card" id="pane-system">

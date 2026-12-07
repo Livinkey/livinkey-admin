@@ -28,7 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
             rows = res.data || []; totalRows = res.total_rows || 0;
             const t = res.totals || {};
             $('rcStats').innerHTML = [
-                ['Receipts', totalRows, 'bi-receipt', ''],
+                ['Receipts', totalRows, 'bi-file-earmark-check', ''],
                 ['Total billed', '₹' + money(t.total), 'bi-cash-stack', ''],
                 ['Received', '₹' + money(t.received), 'bi-check2-circle', 'text-success'],
                 ['Balance due', '₹' + money(t.balance), 'bi-hourglass-split', Number(t.balance) > 0 ? 'text-danger' : '']
@@ -107,28 +107,27 @@ document.addEventListener('DOMContentLoaded', () => {
         })).filter(i => i.label || i.amount !== null);
     }
     function calc(p) {
-        const items = p.items, earlier = !!p.booking_received_earlier;
+        const items = p.items;
         const booking = r2(items.filter(isBooking).reduce((s, i) => s + (i.amount || 0), 0));
-        const total = r2(items.reduce((s, i) => s + ((earlier && isBooking(i)) ? 0 : (i.amount || 0)), 0));
-        const extra = r2(Number(p.received) || 0), received = r2(extra + (earlier ? booking : 0));
-        return { booking, total, extra, received, balance: r2(total - received) };
+        // Booking amount is NEVER part of the Total (it is already counted in the rent) but it is credited to Received.
+        const total = r2(items.reduce((s, i) => s + (isBooking(i) ? 0 : (i.amount || 0)), 0));
+        const extra = r2(Number(p.received) || 0), received = r2(extra + booking);
+        return { booking, total, extra, received, balance: (total === 0 && booking > 0) ? 0 : r2(total - received) };
     }
     function collect() {
         return {
             ...ctx, receipt_no: $('rcNo').value.trim(), receipt_date: $('rcDate').value, title: $('rcTitle').value.trim(),
             name: $('rcName').value.trim(), mobile: $('rcMobile').value.trim(), pg_name: $('rcPg').value.trim(), room_no: $('rcRoom').value.trim(), email: $('rcEmail').value.trim(),
             booking_from: $('rcFromDate').value, booking_upto: $('rcUptoDate').value, items: readItems(),
-            booking_received_earlier: $('rcEarlier').checked, received: $('rcReceived').value === '' ? 0 : Number($('rcReceived').value),
+            booking_received_earlier: true, received: $('rcReceived').value === '' ? 0 : Number($('rcReceived').value),
             payment_mode: $('rcMode2').value, notes: $('rcNotes').value.trim()
         };
     }
     function summary() {
         const p = collect(), c = calc(p), hasBooking = c.booking > 0;
         $('rcEarlierWrap').classList.toggle('d-none', !hasBooking);
-        $('rcEarlierHelp').textContent = !hasBooking ? '' : p.booking_received_earlier
-            ? `Booking ₹${money(c.booking)} is not added to the Total. It is counted as already received.`
-            : `Booking ₹${money(c.booking)} is added to the Total like any other line.`;
-        $('rcSummary').innerHTML = `<span>Total</span><span>₹${money(c.total)}</span><span>Received</span><span>₹${money(c.received)}</span><span>Balance</span><span class="rc-sum-bal ${c.balance > 0 ? 'text-danger' : 'text-success'}">₹${money(c.balance)}</span>${p.booking_received_earlier && hasBooking ? `<span class="muted">Received includes ₹${money(c.booking)} booking amount paid earlier${c.extra ? ` + ₹${money(c.extra)} now` : ''}.</span>` : ''}`;
+        $('rcEarlierHelp').textContent = !hasBooking ? '' : `Booking ₹${money(c.booking)} is not added to the Total because it is already counted in the rent. It is credited to Received.`;
+        $('rcSummary').innerHTML = `<span>Total</span><span>₹${money(c.total)}</span><span>Received</span><span>₹${money(c.received)}</span><span>Balance</span><span class="rc-sum-bal ${c.balance > 0 ? 'text-danger' : 'text-success'}">₹${money(c.balance)}</span>${hasBooking ? `<span class="muted">Received includes ₹${money(c.booking)} booking amount${c.extra ? ` + ₹${money(c.extra)} now` : ''}.</span>` : ''}`;
     }
     function changed() { summary(); clearTimeout(pvTimer); pvTimer = setTimeout(refreshPreview, 800); }
 
@@ -147,7 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function fill(d) {
         $('rcTitle').value = d.title || 'Rent Receipt'; $('rcName').value = d.name || ''; $('rcMobile').value = d.mobile || ''; $('rcPg').value = d.pg_name || ''; $('rcRoom').value = d.room_no || '';
         $('rcEmail').value = d.email || ''; $('rcFromDate').value = d.booking_from || ''; $('rcUptoDate').value = d.booking_upto || ''; if (d.receipt_date) $('rcDate').value = d.receipt_date;
-        setItems(d.items); $('rcEarlier').checked = !!d.booking_received_earlier; $('rcReceived').value = d.received ? d.received : ''; $('rcMode2').value = d.payment_mode || ''; $('rcNotes').value = d.notes || '';
+        setItems(d.items); $('rcReceived').value = d.received ? d.received : ''; $('rcMode2').value = d.payment_mode || ''; $('rcNotes').value = d.notes || '';
         ctx = { source: d.source || 'manual', tenant_id: d.tenant_id || null, bill_id: d.bill_id || null, payment_ref: d.payment_ref || null };
         changed();
     }
@@ -169,7 +168,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     $('rcNewBtn').onclick = () => openEditor(); $('rcEmptyNew').onclick = () => openEditor();
 
-    ['rcNo', 'rcDate', 'rcTitle', 'rcName', 'rcMobile', 'rcPg', 'rcRoom', 'rcEmail', 'rcFromDate', 'rcUptoDate', 'rcEarlier', 'rcReceived', 'rcMode2', 'rcNotes'].forEach(id => $(id).addEventListener('input', changed));
+    ['rcNo', 'rcDate', 'rcTitle', 'rcName', 'rcMobile', 'rcPg', 'rcRoom', 'rcEmail', 'rcFromDate', 'rcUptoDate', 'rcReceived', 'rcMode2', 'rcNotes'].forEach(id => $(id).addEventListener('input', changed));
     $('rcItems').addEventListener('input', changed);
     $('rcAddItem').onclick = () => { const row = itemRow({}); $('rcItems').appendChild(row); row.querySelector('input').focus(); };
     document.querySelectorAll('input[name=rcMode]').forEach(r => r.addEventListener('change', () => $('rcFetchBox').classList.toggle('d-none', $('rcModeManual').checked)));
