@@ -28,7 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
             rows = res.data || []; totalRows = res.total_rows || 0;
             const t = res.totals || {};
             $('rcStats').innerHTML = [
-                ['Receipts', totalRows, 'bi-file-earmark-check', ''],
+                ['Receipts', totalRows, 'bi-patch-check', ''],
                 ['Total billed', '₹' + money(t.total), 'bi-cash-stack', ''],
                 ['Received', '₹' + money(t.received), 'bi-check2-circle', 'text-success'],
                 ['Balance due', '₹' + money(t.balance), 'bi-hourglass-split', Number(t.balance) > 0 ? 'text-danger' : '']

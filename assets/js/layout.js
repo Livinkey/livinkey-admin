@@ -106,7 +106,7 @@ const NAV_GROUPS = [
         { key: 'proofs', label: 'Payment proofs', icon: 'bi-file-earmark-check', href: 'bills.html#proofs', permission: 'bills', badgeId: 'menuBadge_proofs' },
         { key: 'meter_readings', label: 'Meter readings', icon: 'bi-speedometer2', href: 'meter-readings.html', permission: 'bills' },
         { key: 'payments', label: 'Payments', icon: 'bi-credit-card', href: 'payments.html', permission: 'bills', badgeId: 'menuBadge_payments' },
-        { key: 'receipts', label: 'Receipts', icon: 'bi-file-earmark-check', href: 'receipts.html', permission: 'receipts' },
+        { key: 'receipts', label: 'Receipts', icon: 'bi-patch-check', href: 'receipts.html', permission: 'receipts' },
         { key: 'expenses', label: 'Expenses', icon: 'bi-wallet2', href: 'expenses.html', permission: 'expenses' }
     ]},
     { label: 'Property', items: [

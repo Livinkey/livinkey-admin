@@ -1068,9 +1068,9 @@ document.addEventListener("DOMContentLoaded", () => {
                         <span class="avatar-circle" aria-hidden="true">${X(initials)}</span>
                         <div class="person-body cell-stack">
                             <span class="cs-main"><span class="name-link" onclick="openDocs('${X(t.id)}')">${X(t.full_name) || '—'}</span>${Number(t.is_blocked) === 1 ? ` <span class="chip chip-red" title="${X(t.block_reason || '')}"><i class="bi bi-slash-circle"></i>Blocked</span>` : ''}</span>
-                            ${(t.gender || t.nationality) ? `<span class="cs-sub"><i class="bi bi-person-vcard"></i> ${X(t.gender ? String(t.gender).charAt(0).toUpperCase() + String(t.gender).slice(1) : '')}${t.gender && t.nationality ? ' · ' : ''}${X(t.nationality || '')}</span>` : ''}
                             <span class="cs-sub ellip" title="${X(t.email || '')}"><i class="bi bi-envelope"></i> ${X(t.email) || '—'}</span>
                             <span class="cs-sub"><i class="bi bi-telephone"></i> ${X(phone) || '—'}</span>
+                            ${(t.gender || t.nationality) ? `<span class="cs-sub"><i class="bi bi-person-vcard"></i> ${X(t.gender ? String(t.gender).charAt(0).toUpperCase() + String(t.gender).slice(1) : '')}${t.gender && t.nationality ? ' · ' : ''}${X(t.nationality || '')}</span>` : ''}
                         </div>
                     </div>
                 </td>
