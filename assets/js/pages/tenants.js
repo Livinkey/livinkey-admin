@@ -1057,8 +1057,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 canEditTenants ? (Number(t.is_blocked) === 1
                     ? { icon: 'bi-unlock', label: 'Unblock tenant', tone: 'warn', attrs: `onclick="unblockTenant('${X(t.id)}')"` }
                     : { icon: 'bi-slash-circle', label: 'Block tenant', tone: 'warn', attrs: `onclick="blockTenant('${X(t.id)}')"` }) : null,
-                canDeleteTenants ? { divider: true } : null,
-                canDeleteTenants ? { icon: 'bi-box-arrow-right', label: 'Check out', tone: 'danger', attrs: `onclick="checkoutTenant('${X(t.id)}')"` } : null,
+                canDeleteTenants || window.LK_IS_SUPER_ADMIN ? { divider: true } : null,
+                // Normal checkouts are requested by the tenant and approved in Checkouts; this is the super-admin override.
+                window.LK_IS_SUPER_ADMIN ? { icon: 'bi-box-arrow-right', label: 'Check out (override)', tone: 'danger', attrs: `onclick="checkoutTenant('${X(t.id)}')"` } : null,
                 canDeleteTenants ? { icon: 'bi-archive', label: 'Archive', tone: 'danger', attrs: `onclick="archiveTenant('${X(t.id)}')"` } : null
             ];
             return `
@@ -2121,8 +2122,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     window.checkoutTenant = function(id) {
-        if (!canDeleteTenants) {
-            showToast("You don't have permission to check out tenants.", "warning");
+        if (!window.LK_IS_SUPER_ADMIN) {
+            showToast("Checkouts are requested by the tenant in the app and approved in the Checkouts module.", "warning");
             return;
         }
         resolveTenant(id, (tenant) => showArchiveConfirm(id, tenant, 'checkout'));
@@ -2151,9 +2152,9 @@ document.addEventListener("DOMContentLoaded", () => {
             ? `<div class="mt-3 text-start">
                  <label class="form-label">Checkout date <span class="text-danger">*</span></label>
                  <input type="date" class="form-control" id="checkoutDateInput" value="${lkLocalISO(new Date())}">
-                 <label class="form-label mt-2">Note (optional)</label>
-                 <textarea class="form-control" id="archiveReasonInput" rows="2" placeholder="Optional note"></textarea>
-                 <p class="small text-muted mt-2 mb-0">Tenant will move to <strong>Archive</strong>. History and documents are kept. You can restore later.</p>
+                 <label class="form-label mt-2">Reason <span class="text-danger">*</span></label>
+                 <textarea class="form-control" id="archiveReasonInput" rows="2" placeholder="Why is this tenant being checked out by an admin?"></textarea>
+                 <p class="small text-muted mt-2 mb-0">Admin override: use this only when the tenant cannot check out in the app. The tenant moves to <strong>Checkouts</strong> (history and documents are kept) and the deposit return is tracked there.</p>
                </div>`
             : `<div class="mt-3 text-start">
                  <label class="form-label">Archive reason (optional)</label>
@@ -2175,6 +2176,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     const checkout_date = dateEl ? dateEl.value : null;
                     if (!checkout_date) {
                         showToast("Checkout date is required.", "warning");
+                        LOADER.hide(btn);
+                        return;
+                    }
+                    if (!reason || reason.length < 3) {
+                        showToast("Please give a reason for the override.", "warning");
                         LOADER.hide(btn);
                         return;
                     }

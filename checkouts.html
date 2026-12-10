@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="preconnect" href="https://api.livinkey.com" crossorigin>
+<meta charset="UTF-8">
+<script>(function(){try{var t=localStorage.getItem('lk_theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.setAttribute('data-theme',d?'dark':'light');r.setAttribute('data-bs-theme',d?'dark':'light');}catch(e){}})();</script>
+<meta name="color-scheme" content="light dark">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Checkouts · Livinkey Admin</title>
+<link rel="icon" href="assets/img/black_logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" integrity="sha384-tViUnnbYAV00FLIhhi3v/dWt3Jxw4gZQcNoSCxCIFNJVCx7/D55/wXsrNIRANwdD" crossorigin="anonymous" rel="stylesheet">
+<link href="assets/css/style.css?v=2" rel="stylesheet">
+<style>
+/* Checkouts module (uses the console's theme tokens so light / dark both work) */
+.co-flow{display:flex; align-items:stretch; gap:.35rem; flex-wrap:wrap;}
+.co-node{flex:1 1 150px; min-width:140px; position:relative; background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:.8rem .95rem; cursor:pointer; box-shadow:var(--shadow-xs); transition:border-color .15s, box-shadow .15s;}
+.co-node:hover{border-color:var(--lk-green); box-shadow:var(--shadow);}
+.co-node.active{background:var(--lk-green-100); border-color:var(--lk-green-dark); box-shadow:0 0 0 1px var(--lk-green-dark) inset;}
+.co-node .co-step{font-size:.68rem; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--muted);}
+.co-node .co-num{font-family:var(--font-display); font-weight:700; font-size:1.55rem; line-height:1.15; color:var(--heading); letter-spacing:-.02em;}
+.co-node .co-lbl{font-size:.8rem; font-weight:650; color:var(--heading);}
+.co-node .co-sub{font-size:.72rem; color:var(--muted); margin-top:2px;}
+.co-node.attn .co-num{color:var(--warning);}
+.co-arrow{display:flex; align-items:center; color:var(--muted); font-size:1rem; padding:0 .05rem;}
+@media (max-width:991px){ .co-arrow{display:none;} }
+.co-branch{display:flex; gap:.5rem; flex-wrap:wrap; margin-top:.55rem;}
+.co-branch .co-pill{cursor:pointer; font-size:.76rem; font-weight:650; padding:.3rem .7rem; border-radius:999px; border:1px solid var(--border); background:var(--surface); color:var(--muted);}
+.co-branch .co-pill b{color:var(--heading);}
+.co-branch .co-pill.active{background:var(--lk-green-100); border-color:var(--lk-green-dark); color:var(--lk-green-darker);}
+.co-panel{background:var(--surface); border:1px solid var(--border); border-radius:var(--r); box-shadow:var(--shadow-xs); padding:1rem 1.1rem; height:100%;}
+.co-panel h6{font-size:.82rem; font-weight:800; letter-spacing:.02em; margin:0 0 .7rem; color:var(--heading);}
+.co-bars{display:flex; align-items:flex-end; gap:.35rem; height:120px;}
+.co-barcol{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; min-width:0;}
+.co-barpair{display:flex; align-items:flex-end; gap:2px; height:92px; width:100%; justify-content:center;}
+.co-bar{width:42%; max-width:14px; border-radius:4px 4px 0 0; min-height:2px;}
+.co-bar.req{background:var(--warning-line);} .co-bar.left{background:var(--lk-green-dark);}
+.co-barlbl{font-size:.62rem; color:var(--muted); margin-top:.3rem; white-space:nowrap;}
+.co-legend{display:flex; gap:.9rem; font-size:.72rem; color:var(--muted); margin-top:.5rem;}
+.co-legend i{display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:.3rem;}
+.co-upcoming{list-style:none; margin:0; padding:0;}
+.co-upcoming li{display:flex; justify-content:space-between; gap:.6rem; align-items:center; padding:.5rem 0; border-bottom:1px solid var(--border); font-size:.84rem; cursor:pointer;}
+.co-upcoming li:last-child{border-bottom:none;}
+.co-when{font-size:.72rem; font-weight:700; white-space:nowrap;}
+.co-journey{list-style:none; margin:0; padding:0 0 0 .2rem;}
+.co-j{position:relative; padding:0 0 1.05rem 1.9rem;}
+.co-j:last-child{padding-bottom:0;}
+.co-j::before{content:""; position:absolute; left:.55rem; top:1.15rem; bottom:-.1rem; width:2px; background:var(--border);}
+.co-j:last-child::before{display:none;}
+.co-j .dot{position:absolute; left:0; top:.1rem; width:1.15rem; height:1.15rem; border-radius:50%; background:var(--surface); border:2px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:.6rem; color:#fff;}
+.co-j.done .dot{background:var(--lk-green-dark); border-color:var(--lk-green-dark);}
+.co-j.done::before{background:var(--lk-green-dark);}
+.co-j.now .dot{border-color:var(--warning); box-shadow:0 0 0 3px var(--warning-bg);}
+.co-j.bad .dot{background:var(--danger); border-color:var(--danger);}
+.co-j.skip .dot{background:var(--border);}
+.co-j .t{font-weight:700; font-size:.88rem; color:var(--heading);}
+.co-j.todo .t,.co-j.skip .t{color:var(--muted); font-weight:600;}
+.co-j .d{font-size:.8rem; color:var(--muted);}
+.co-j .d b{color:var(--heading); font-weight:650;}
+.co-kv{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.75rem 1rem;}
+.co-kv .k{font-size:.72rem; color:var(--muted); font-weight:600;}
+.co-kv .v{font-weight:650; font-size:.9rem; color:var(--heading);}
+.co-cash{background:var(--lk-green-50); border:1px dashed var(--lk-green-dark); border-radius:var(--r-sm); padding:.7rem .9rem;}
+.co-cash .amt{font-family:var(--font-display); font-weight:700; font-size:1.35rem; color:var(--lk-green-darker);}
+.chip-blue{white-space:nowrap;}
+.co-src{font-size:.62rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); border:1px solid var(--border); border-radius:6px; padding:0 .35rem; margin-left:.35rem;}
+</style>
+
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebarMount"></div>
+  <div class="main-area">
+    <div id="topbarMount"></div>
+    <main class="content-area">
+      <div class="page-content" id="pageContent" style="display:none;">
+
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+      <h4 class="mb-0">Checkouts</h4>
+      <p class="text-muted-soft small mb-0">Every departure in one place: request, decision, leaving date, checkout and security-deposit return.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-outline-brand btn-sm" id="btnExport"><i class="bi bi-download me-1"></i> Export CSV</button>
+    </div>
+  </div>
+
+  <!-- Journey map: each step is a live count and doubles as a filter -->
+  <div class="mb-3" aria-label="Checkout pipeline">
+    <div class="co-flow" id="coFlow">
+      <div class="co-node" data-flt="status=pending" tabindex="0" role="button">
+        <div class="co-step">1 · Requested</div><div class="co-num" id="nPending">—</div><div class="co-lbl">Awaiting decision</div><div class="co-sub">Needs an admin to approve or reject</div>
+      </div>
+      <div class="co-arrow"><i class="bi bi-chevron-right"></i></div>
+      <div class="co-node" data-flt="status=approved" tabindex="0" role="button">
+        <div class="co-step">2 · Approved</div><div class="co-num" id="nApproved">—</div><div class="co-lbl">Waiting to leave</div><div class="co-sub" id="nApprovedSub">&nbsp;</div>
+      </div>
+      <div class="co-arrow"><i class="bi bi-chevron-right"></i></div>
+      <div class="co-node" data-flt="status=completed" tabindex="0" role="button">
+        <div class="co-step">3 · Checked out</div><div class="co-num" id="nCompleted">—</div><div class="co-lbl">Left the PG</div><div class="co-sub" id="nCompletedSub">&nbsp;</div>
+      </div>
+      <div class="co-arrow"><i class="bi bi-chevron-right"></i></div>
+      <div class="co-node" data-flt="status=completed&refund=pending" tabindex="0" role="button" id="nodeRefund">
+        <div class="co-step">4 · Deposit</div><div class="co-num" id="nRefund">—</div><div class="co-lbl">Deposits to return</div><div class="co-sub" id="nRefundSub">&nbsp;</div>
+      </div>
+    </div>
+    <div class="co-branch">
+      <span class="co-pill" data-flt="status=rejected" tabindex="0" role="button"><i class="bi bi-x-circle me-1"></i>Rejected <b id="nRejected">0</b></span>
+      <span class="co-pill" data-flt="status=cancelled" tabindex="0" role="button"><i class="bi bi-arrow-counterclockwise me-1"></i>Withdrawn <b id="nCancelled">0</b></span>
+      <span class="co-pill" data-flt="" tabindex="0" role="button"><i class="bi bi-list-ul me-1"></i>All records <b id="nTotal">0</b></span>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-lg-7">
+      <div class="co-panel">
+        <h6>Last 12 months</h6>
+        <div class="co-bars" id="coBars"><div class="text-muted small">Loading…</div></div>
+        <div class="co-legend"><span><i style="background:var(--warning-line)"></i>Requests received</span><span><i style="background:var(--lk-green-dark)"></i>Tenants who left</span></div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="co-panel">
+        <h6>Next departures</h6>
+        <ul class="co-upcoming" id="coUpcoming"><li class="text-muted">Loading…</li></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label small">Search</label>
+          <input type="search" class="form-control form-control-sm" id="fSearch" placeholder="Name, email, phone, room, PG…" aria-label="Search checkouts">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small">Status</label>
+          <select class="form-select form-select-sm" id="fStatus">
+            <option value="">All</option>
+            <option value="open">Open (pending + approved)</option>
+            <option value="pending">Awaiting decision</option>
+            <option value="approved">Approved</option>
+            <option value="completed">Checked out</option>
+            <option value="rejected">Rejected</option>
+            <option value="cancelled">Withdrawn</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small">PG</label>
+          <select class="form-select form-select-sm" id="fPg"><option value="">All PGs</option></select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small">Deposit</label>
+          <select class="form-select form-select-sm" id="fRefund">
+            <option value="">Any</option>
+            <option value="pending">To return</option>
+            <option value="refunded">Returned</option>
+          </select>
+        </div>
+        <div class="col-md-1">
+          <label class="form-label small">Year</label>
+          <select class="form-select form-select-sm" id="fYear"><option value="">All</option></select>
+        </div>
+        <div class="col-md-1">
+          <label class="form-label small">Month</label>
+          <select class="form-select form-select-sm" id="fMonth">
+            <option value="">All</option>
+            <option value="1">Jan</option><option value="2">Feb</option><option value="3">Mar</option>
+            <option value="4">Apr</option><option value="5">May</option><option value="6">Jun</option>
+            <option value="7">Jul</option><option value="8">Aug</option><option value="9">Sep</option>
+            <option value="10">Oct</option><option value="11">Nov</option><option value="12">Dec</option>
+          </select>
+        </div>
+        <div class="col-md-1">
+          <button class="btn btn-outline-secondary btn-sm w-100" id="btnClear" title="Reset every filter">Clear</button>
+        </div>
+      </div>
+      <div class="small text-muted-soft mt-2">Year and month filter by the leaving date.</div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Tenant</th>
+            <th>PG / Room</th>
+            <th>Arrived</th>
+            <th>Requested on</th>
+            <th>Leaving date</th>
+            <th>Status</th>
+            <th>Security deposit</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="coBody"><tr><td colspan="8" class="text-center text-muted py-4">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Journey / detail -->
+<div class="modal fade" id="coDetail" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="coDetailTitle">Checkout</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="coDetailBody"></div>
+      <div class="modal-footer flex-wrap justify-content-between" id="coDetailFoot"></div>
+    </div>
+  </div>
+</div>
+
+<!-- One modal reused for approve / reject / deposit return -->
+<div class="modal fade" id="coAction" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="coActionTitle">Confirm</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="coActionBody"></div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-brand" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-brand" id="coActionOk">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="confirmModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-body text-center py-4">
+        <div class="mx-auto mb-3 d-flex align-items-center justify-content-center" style="width:56px;height:56px;border-radius:50%;background:var(--danger-bg);">
+          <i class="bi bi-exclamation-triangle" style="font-size:1.4rem;color:var(--danger);"></i>
+        </div>
+        <h5 id="confirmTitle">Confirm</h5>
+        <p class="text-muted-soft" id="confirmBody"></p>
+        <div class="d-flex justify-content-center gap-2 mt-3">
+          <button class="btn btn-outline-brand px-4" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-soft-danger px-4" id="confirmActionBtn">Confirm</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/api.js"></script>
+<script src="assets/js/auth.js"></script>
+<script src="assets/js/layout.js"></script>
+<script src="assets/js/pages/checkouts.js"></script>
+</body>
+</html>

@@ -51,7 +51,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // ---- access
-    const MOD = { tenants: 'Tenants', guests: 'Guests', bills: 'Bills & payments', pgs: 'PGs', maintenance: 'Maintenance', documents: 'Documents', feedbacks: 'Feedback', activity_logs: 'Activity & audit', conversations: 'Conversations', ads: 'Ads', about_livinkey: 'Website control', archive: 'Archive' };
+    const MOD = { tenants: 'Tenants', guests: 'Guests', bills: 'Bills & payments', pgs: 'PGs', maintenance: 'Maintenance', documents: 'Documents', feedbacks: 'Feedback', activity_logs: 'Activity & audit', conversations: 'Conversations', ads: 'Ads', about_livinkey: 'Website control', archive: 'Archive', checkouts: 'Checkouts' };
     if (isSuper) $('accessBody').innerHTML = '<div class="todo-ok"><i class="bi bi-shield-check fs-5"></i>As a Super Admin you have full access to every module, including Admins and System health.</div>';
     else {
         const p = s.permissions || {}; const yn = (v) => v ? '<i class="bi bi-check-circle-fill text-brand"></i>' : '<i class="bi bi-dash text-muted-soft"></i>';

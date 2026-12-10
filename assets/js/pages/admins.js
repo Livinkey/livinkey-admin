@@ -16,6 +16,8 @@ document.addEventListener("DOMContentLoaded", () => {
         { key: "conversations", label: "Conversations (WhatsApp)" },
         { key: "receipts", label: "Receipts" },
         { key: "stories", label: "Stories (tenant app)" },
+        { key: "checkouts", label: "Checkouts (approve / reject, deposit returns)" },
+        { key: "archive", label: "Tenant archive" },
         { key: "ads", label: "Advertisements" },
         { key: "about_livinkey", label: "About Livinkey / Notices" }
     ];

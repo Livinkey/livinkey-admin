@@ -429,7 +429,7 @@ function getAdminPermissions() {
     const session = Auth.getSession();
     if (!session) return {};
     if (session.role === 'super_admin') {
-        const allModules = ['tenants', 'guests', 'bills', 'pgs', 'maintenance', 'documents', 'feedbacks', 'activity_logs', 'expenses'];
+        const allModules = ['tenants', 'guests', 'bills', 'pgs', 'maintenance', 'documents', 'feedbacks', 'activity_logs', 'expenses', 'checkouts', 'archive'];
         const perms = {};
         allModules.forEach(m => {
             perms[m] = { view: true, add: true, edit: true, delete: true };
@@ -1188,6 +1188,15 @@ const API = {
     },
 
     // ---- Expenses ----
+    checkouts: {
+        list: (params = {}) => apiRequest(`/checkouts${lkQS(params)}`, 'GET'),
+        stats: () => apiRequest('/checkouts/stats', 'GET'),
+        get: (id) => apiRequest(`/checkouts/${id}`, 'GET'),
+        approve: (id, payload = {}) => apiRequest(`/checkouts/${id}/approve`, 'POST', payload),
+        reject: (id, reason) => apiRequest(`/checkouts/${id}/reject`, 'POST', { reason }),
+        refund: (id, payload = {}) => apiRequest(`/checkouts/${id}/refund`, 'POST', payload)
+    },
+
     expenses: {
         meta: () => apiRequest('/expenses/meta', 'GET'),
         list: (p) => apiRequest('/expenses' + lkQS(p), 'GET'),

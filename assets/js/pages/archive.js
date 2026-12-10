@@ -1,6 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
     if (typeof renderLayout === 'function') {
-        renderLayout('archive', 'Tenant Archive', 'Checked-out & archived tenants');
+        renderLayout('archive', 'Tenant Archive', 'Tenants removed without a checkout');
     }
     const page = document.getElementById('pageContent');
     if (page) page.style.display = '';
@@ -11,9 +11,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (!canView) {
         document.getElementById('archiveTableBody').innerHTML =
-            '<tr><td colspan="8" class="text-center text-danger py-4">You do not have permission to view the archive.</td></tr>';
+            '<tr><td colspan="7" class="text-center text-danger py-4">You do not have permission to view the archive.</td></tr>';
         return;
     }
+    // Checked-out tenants are handled in the Checkouts module; point people there.
+    if (Permissions.canView('checkouts')) document.getElementById('checkoutsHint').style.display = '';
 
     let rows = [];
     const confirmModal = new bootstrap.Modal(document.getElementById('confirmModal'));
@@ -47,9 +49,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const res = await API.tenants.archiveStats();
             if (res.success && res.data) {
-                document.getElementById('statCheckedOut').textContent = res.data.checked_out_count ?? 0;
                 document.getElementById('statArchived').textContent = res.data.archived_count ?? 0;
-                document.getElementById('statAll').textContent = res.data.all_count ?? 0;
             }
         } catch (e) {
             console.warn(e);
@@ -58,31 +58,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function loadList() {
         const tbody = document.getElementById('archiveTableBody');
-        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Loading…</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Loading…</td></tr>';
         const params = {
             search: document.getElementById('filterSearch').value.trim() || undefined,
-            status: document.getElementById('filterStatus').value || undefined,
             gender: document.getElementById('filterGender').value || undefined,
             residency: document.getElementById('filterResidency').value || undefined,
             year: document.getElementById('filterYear').value || undefined,
             month: document.getElementById('filterMonth').value || undefined
         };
         try {
-            const res = await API.tenants.archiveList(params);
+            // Checked-out tenants are not listed here: they belong to the Checkouts module.
+            const res = await API.tenants.archiveList({ ...params, status: 'archived' });
             rows = (res.success && res.data) ? res.data : [];
             if (!rows.length) {
                 const filtered = Object.values(params).some(v => v !== undefined);
-                tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-4">${filtered
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">${filtered
                     ? 'No tenants match your search and filters. <a href="#" id="archiveEmptyClear">Clear filters</a>'
-                    : 'No archived or checked-out tenants found.'}</td></tr>`;
+                    : 'No archived tenants.'}</td></tr>`;
                 document.getElementById('archiveEmptyClear')?.addEventListener('click', (e) => { e.preventDefault(); clearArchiveFilters(); });
                 return;
             }
             tbody.innerHTML = rows.map(t => {
-                const statusChip = t.status === 'checked_out'
-                    ? '<span class="chip chip-warning">Checked out</span>'
-                    : '<span class="chip chip-gray">Archived</span>';
-                const endDate = t.status === 'checked_out' ? fmtDate(t.checkout_date) : fmtDate(t.archived_at);
+                const endDate = fmtDate(t.archived_at);
                 return `<tr class="archive-row" data-id="${t.id}" style="cursor:pointer;" title="Click to view full details">
                     <td><input type="checkbox" class="row-check" value="${t.id}"></td>
                     <td>
@@ -96,7 +93,6 @@ document.addEventListener('DOMContentLoaded', () => {
                     </td>
                     <td>${fmtDate(t.arrival_date)}</td>
                     <td>${endDate}</td>
-                    <td>${statusChip}</td>
                     <td class="small">${escapeHtml(t.archive_reason || '—')}</td>
                     <td class="text-end text-nowrap">
                         <button class="btn-icon me-1" title="View details" data-action="view" data-id="${t.id}"><i class="bi bi-eye"></i></button>
@@ -124,7 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             updateBulkButtons();
         } catch (e) {
-            tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-4">${escapeHtml(e.message || 'Failed to load')}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">${escapeHtml(e.message || 'Failed to load')}</td></tr>`;
         }
     }
 
@@ -201,7 +197,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ${field('Paid from', fmtDate(t.paid_from))}
                 ${field('Paid till', fmtDate(t.paid_till))}
                 ${field('Period of stay', t.period_of_stay)}
-                ${field('Checkout / archived', fmtDate(t.checkout_date || t.archived_at))}
+                ${field('Archived on', fmtDate(t.archived_at))}
                 ${field('Archive reason', t.archive_reason)}
               </div>
               <h6 class="mb-2">Documents (${docs.length})</h6>`;
@@ -322,12 +318,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     // Filters apply instantly (no Apply button): search is debounced, dropdowns apply on change.
     const archiveSearch = LKSearch.bind(document.getElementById('filterSearch'), () => loadList(), { delay: 350 });
-    ['filterStatus', 'filterGender', 'filterResidency', 'filterYear', 'filterMonth'].forEach(id =>
+    ['filterGender', 'filterResidency', 'filterYear', 'filterMonth'].forEach(id =>
         document.getElementById(id)?.addEventListener('change', () => loadList()));
     function clearArchiveFilters() {
         document.getElementById('filterSearch').value = '';
         archiveSearch?.sync();
-        ['filterStatus', 'filterGender', 'filterResidency', 'filterYear', 'filterMonth'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+        ['filterGender', 'filterResidency', 'filterYear', 'filterMonth'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
         loadList();
     }
     document.getElementById('btnClearFilters')?.addEventListener('click', clearArchiveFilters);

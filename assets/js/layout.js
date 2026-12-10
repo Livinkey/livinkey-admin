@@ -2,6 +2,8 @@
 const NOTIF_PAGE_MAP = {
     tenant: 'tenants.html',
     archive: 'archive.html',
+    checkout: 'checkouts.html',
+    checkouts: 'checkouts.html',
     guests: 'guests.html',
     guest: 'guests.html',
     bill: 'bills.html',
@@ -92,6 +94,13 @@ const NAV_GROUPS = [
             { label: 'e-FRRO expiring', icon: 'bi-clock-history', href: 'tenants.html?filter=efrro-expiring' }
           ] },
         { key: 'guests', label: 'Guests', icon: 'bi-person-badge', href: 'guests.html', permission: 'guests', badgeId: 'menuBadge_guests' },
+        { key: 'checkouts', label: 'Checkouts', icon: 'bi-box-arrow-right', href: 'checkouts.html', permission: 'checkouts', badgeId: 'menuBadge_checkouts',
+          submenu: [
+            { label: 'All checkouts', icon: 'bi-list-ul', href: 'checkouts.html' },
+            { label: 'Awaiting decision', icon: 'bi-hourglass-split', href: 'checkouts.html?status=pending' },
+            { label: 'Approved · leaving soon', icon: 'bi-calendar-check', href: 'checkouts.html?status=approved' },
+            { label: 'Deposits to return', icon: 'bi-cash-coin', href: 'checkouts.html?refund=pending' }
+          ] },
         { key: 'archive', label: 'Tenant archive', icon: 'bi-archive', href: 'archive.html', permission: 'archive', badgeId: 'menuBadge_archive' },
         { key: 'documents', label: 'Documents', icon: 'bi-files', href: 'documents.html', permission: 'documents', badgeId: 'menuBadge_documents' }
     ]},
@@ -288,6 +297,7 @@ function doRender(activeKey, pageTitle, pageSub) {
     }
     const ENTITY_MENU_BADGE = {
         tenant: 'menuBadge_tenants', tenants: 'menuBadge_tenants', archive: 'menuBadge_archive', archived: 'menuBadge_archive',
+        checkout: 'menuBadge_checkouts', checkouts: 'menuBadge_checkouts',
         guests: 'menuBadge_guests', guest: 'menuBadge_guests', bill: 'menuBadge_bills', bills: 'menuBadge_bills',
         payment: 'menuBadge_payments', payments: 'menuBadge_payments', proof: 'menuBadge_proofs', proofs: 'menuBadge_proofs',
         payment_proof: 'menuBadge_proofs', pg: 'menuBadge_pgs', pgs: 'menuBadge_pgs', maintenance: 'menuBadge_maintenance',
@@ -297,7 +307,8 @@ function doRender(activeKey, pageTitle, pageSub) {
         const entity = String(n.entity_type || '').toLowerCase().trim();
         if (entity && ENTITY_MENU_BADGE[entity]) return ENTITY_MENU_BADGE[entity];
         const hay = `${n.link || n.action_url || ''} ${n.title || n.message || ''}`.toLowerCase();
-        if (/archive|checked.?out/.test(hay)) return 'menuBadge_archive';
+        if (/checkout|check.?out|checked.?out/.test(hay)) return 'menuBadge_checkouts';
+        if (/archive/.test(hay)) return 'menuBadge_archive';
         if (/proof/.test(hay)) return 'menuBadge_proofs';
         if (/payment/.test(hay)) return 'menuBadge_payments';
         if (/bill/.test(hay)) return 'menuBadge_bills';

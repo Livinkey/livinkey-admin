@@ -27,7 +27,7 @@
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <div>
       <h4 class="mb-0">Tenant Archive</h4>
-      <p class="text-muted-soft small mb-0">Checked-out and archived tenants. Restore or permanently delete.</p>
+      <p class="text-muted-soft small mb-0">Tenants removed from the active list without a checkout. Restore them or delete them permanently.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
       <button class="btn btn-outline-brand btn-sm" id="btnRestoreSelected" disabled>
@@ -39,32 +39,27 @@
     </div>
   </div>
 
-  <div class="row g-3 mb-3" id="archiveStats">
+  <div class="row g-3 mb-3 align-items-stretch" id="archiveStats">
     <div class="col-6 col-md-4">
-      <div class="stat-card"><div class="stat-label">All (checked out + archived)</div><div class="stat-value" id="statAll">—</div></div>
+      <div class="stat-card" style="cursor:default;"><div><div class="stat-value" id="statArchived">—</div><div class="stat-label">Archived tenants</div></div></div>
     </div>
-    <div class="col-6 col-md-4">
-      <div class="stat-card"><div class="stat-label">Checked out</div><div class="stat-value" id="statCheckedOut">—</div></div>
-    </div>
-    <div class="col-6 col-md-4">
-      <div class="stat-card"><div class="stat-label">Archived</div><div class="stat-value" id="statArchived">—</div></div>
+    <div class="col-12 col-md-8" id="checkoutsHint" style="display:none;">
+      <div class="stat-card" style="cursor:default;">
+        <span class="stat-icon stat-icon-blue"><i class="bi bi-box-arrow-right"></i></span>
+        <div>
+          <div class="fw-semibold">Looking for tenants who checked out?</div>
+          <div class="small text-muted-soft">Requests, approvals, leaving dates and security-deposit returns now live in <a href="checkouts.html">Checkouts</a>.</div>
+        </div>
+      </div>
     </div>
   </div>
 
   <div class="card border-0 shadow-sm mb-3">
     <div class="card-body">
       <div class="row g-2 align-items-end">
-        <div class="col-md-3">
+        <div class="col-md-5">
           <label class="form-label small">Search</label>
           <input type="search" class="form-control form-control-sm" id="filterSearch" placeholder="Name, email, phone, room, PG…" aria-label="Search archive">
-        </div>
-        <div class="col-md-2">
-          <label class="form-label small">Status</label>
-          <select class="form-select form-select-sm" id="filterStatus">
-            <option value="">All inactive</option>
-            <option value="checked_out">Checked out</option>
-            <option value="archived">Archived</option>
-          </select>
         </div>
         <div class="col-md-2">
           <label class="form-label small">Gender</label>
@@ -115,14 +110,13 @@
             <th>Tenant</th>
             <th>PG / Room</th>
             <th>Arrival</th>
-            <th>Checkout / Archived</th>
-            <th>Status</th>
+            <th>Archived on</th>
             <th>Reason</th>
             <th class="text-end">Actions</th>
           </tr>
         </thead>
         <tbody id="archiveTableBody">
-          <tr><td colspan="8" class="text-center text-muted py-4">Loading…</td></tr>
+          <tr><td colspan="7" class="text-center text-muted py-4">Loading…</td></tr>
         </tbody>
       </table>
     </div>
