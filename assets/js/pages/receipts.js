@@ -32,7 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ['Total billed', '₹' + money(t.total), 'bi-cash-stack', ''],
                 ['Received', '₹' + money(t.received), 'bi-check2-circle', 'text-success'],
                 ['Balance due', '₹' + money(t.balance), 'bi-hourglass-split', Number(t.balance) > 0 ? 'text-danger' : '']
-            ].map(([l, v, i, c]) => `<div class="col-6 col-lg-3"><div class="stat-card"><div class="d-flex align-items-center gap-2 text-muted-soft small"><i class="bi ${i}"></i>${l}</div><div class="fs-4 fw-bold ${c}">${v}</div></div></div>`).join('');
+            ].map(([l, v, i, c]) => `<div class="col-6 col-lg-3"><div class="stat-card rc-stat"><div class="rc-stat-l text-muted-soft small"><i class="bi ${i}"></i><span>${l}</span></div><div class="rc-stat-v fw-bold ${c}" title="${v}">${v}</div></div></div>`).join('');
             render();
         } catch (e) { $('rcTbody').innerHTML = `<tr><td colspan="6" class="text-center py-5 text-danger">${E(e.message || 'Could not load receipts.')}</td></tr>`; }
     }
