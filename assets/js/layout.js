@@ -156,6 +156,7 @@ const NAV_GROUPS = [
             { label: 'System status', icon: 'bi-heart-pulse', href: 'developer.html#overview' },
             { label: 'Environment', icon: 'bi-sliders2', href: 'developer.html#environment' },
             { label: 'Maintenance mode', icon: 'bi-cone-striped', href: 'developer.html#maintenance' },
+            { label: 'Website theme', icon: 'bi-snow2', href: 'developer.html#theme' },
             { label: 'Server logs', icon: 'bi-terminal', href: 'developer.html#logs' },
             { label: 'Database', icon: 'bi-database', href: 'developer.html#database' },
             { label: 'Tools & tests', icon: 'bi-wrench-adjustable', href: 'developer.html#tools' },

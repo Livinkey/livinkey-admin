@@ -1,3 +1,12 @@
+# v4 – Winter theme (Dec 2026)
+* **Two website themes: Normal (unchanged) and Winter.** The developer switches between them in **Admin → Developer console → Website theme** (developer role only). The change reaches visitors within about a minute; no redeploy.
+* Winter look ("Frostline"): falling snow (two depth layers, drifts away from the pointer), icy palette, frosted navbar with snow on its roof, snow-capped buttons and cards, snowflake dividers, aurora hero with a snow drift at its feet, a deep snow bank in the footer, snowy splash screen and chatbot bubble.
+* Snowfall amount is also a developer setting: Light / Normal / Heavy / Off (Off keeps the snowy look but no falling flakes). Visitors get a small ❄ button (bottom-left) to pause the snow; it respects "reduce motion" and pauses in background tabs.
+* Preview without changing the live site: add `?theme=winter` or `?theme=normal` to any page URL (remembered for that browser session; `?theme=auto` clears it).
+* Backend: `GET/PUT /api/developer/theme` (developer-only, audited), `theme` + `theme_snow` added to `GET /api/public/site-config`. Stored in the existing `site_settings` table (keys `site_theme`, `site_theme_snow`) - **no migration needed**. Fails safe to Normal.
+* Website files: `js/theme-boot.js` (loaded in every page head), `css/winter.css`, `js/winter.js` (downloaded only in winter). `css/style.css` colours moved to variables (identical look in Normal).
+* Deploy backend + admin + website together. Then Developer console -> Website theme -> Winter -> Apply.
+
 # v3 – Messaging chain, WhatsApp inbox, maintenance forwarding (Nov 2026)
 * **WhatsApp → SMS → Email** for every OTP, bill, fine, reminder, notice and reply. Provider is now **Bigtos** (replaces Twilio). Bigtos has no delivery receipts, so fallback happens on API-level failures only. See `docs/BIGTOS_SETUP.md`.
 * Payment reminders, weekly (Monday) document reminders, maintenance-completion reminders and stay-expiry notices now use the same chain.

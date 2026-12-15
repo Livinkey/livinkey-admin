@@ -25,7 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('.settings-pane').forEach((x) => x.classList.toggle('active', x.id === 'pane-' + p));
         document.querySelectorAll('#dvNav button').forEach((b) => b.classList.toggle('active', b.dataset.pane === p));
         history.replaceState(null, '', '#' + p);
-        ({ overview: initOverview, environment: initEnv, maintenance: initMaint, logs: initLogs, database: initDb, tools: () => {}, accounts: loadAccounts, audit: loadAudit }[p] || (() => {}))();
+        ({ overview: initOverview, environment: initEnv, maintenance: initMaint, theme: initTheme, logs: initLogs, database: initDb, tools: () => {}, accounts: loadAccounts, audit: loadAudit }[p] || (() => {}))();
     }
     document.querySelectorAll('#dvNav button').forEach((b) => b.addEventListener('click', () => showPane(b.dataset.pane)));
     window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if ($('pane-' + h)) showPane(h); });
@@ -297,6 +297,37 @@ document.addEventListener('DOMContentLoaded', () => {
         try { const r = await R('/tools/test-email', 'POST', { to }); toast(r.message || 'Sent'); } catch (e) { err(e); } finally { busy(b, false); }
     });
     $('btnCaches').addEventListener('click', async () => { try { const r = await R('/tools/clear-caches', 'POST', {}); toast(r.message || 'Cleared'); } catch (e) { err(e); } });
+
+    // ================================================================== WEBSITE THEME
+    let thLive = { theme: 'normal', snow: 'normal' }, thPick = 'normal';
+    function thPaint() {
+        document.querySelectorAll('#thChoices .theme-choice').forEach((b) => {
+            const on = b.dataset.themeVal === thPick;
+            b.classList.toggle('selected', on); b.setAttribute('aria-checked', on ? 'true' : 'false');
+            b.querySelector('.tc-live').hidden = b.dataset.themeVal !== thLive.theme;
+        });
+        $('thSnowRow').style.opacity = thPick === 'winter' ? '1' : '.45';
+        $('thSnow').disabled = thPick !== 'winter';
+        const dirty = thPick !== thLive.theme || $('thSnow').value !== thLive.snow;
+        $('thSave').disabled = !dirty;
+    }
+    async function initTheme() {
+        try {
+            const r = await R('/theme'); thLive = { theme: r.data.theme, snow: r.data.snow }; thPick = thLive.theme; $('thSnow').value = thLive.snow;
+            $('thInfo').textContent = r.data.updated_at ? `Last changed ${LKUI.timeAgo(r.data.updated_at)}${r.data.updated_by ? ' by ' + r.data.updated_by : ''}` : 'Never changed – the website uses the normal theme.';
+            thPaint();
+        } catch (e) { err(e); }
+    }
+    $('thChoices').addEventListener('click', (ev) => { const b = ev.target.closest('.theme-choice'); if (!b) return; thPick = b.dataset.themeVal; thPaint(); });
+    $('thSnow').addEventListener('change', thPaint);
+    $('thSave').addEventListener('click', async (ev) => {
+        const b = ev.currentTarget; busy(b, true, 'Applying…');
+        try {
+            const r = await R('/theme', 'PUT', { theme: thPick, snow: $('thSnow').value });
+            thLive = { theme: r.data.theme, snow: r.data.snow }; thPick = thLive.theme; $('thSnow').value = thLive.snow;
+            $('thInfo').textContent = 'Saved just now. Visitors see it within about a minute.'; toast(r.message || 'Theme updated');
+        } catch (e) { err(e); } finally { busy(b, false); thPaint(); }
+    });
 
     // ================================================================== ACCOUNTS
     const ROLE = { developer: ['Developer', 'red'], super_admin: ['Super Admin', 'blue'], admin: ['Admin', 'gray'] };

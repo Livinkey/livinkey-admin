@@ -28,6 +28,7 @@
           <button class="active" data-pane="overview"><i class="bi bi-heart-pulse"></i>System status</button>
           <button data-pane="environment"><i class="bi bi-sliders2"></i>Environment</button>
           <button data-pane="maintenance"><i class="bi bi-cone-striped"></i>Maintenance mode</button>
+          <button data-pane="theme"><i class="bi bi-snow2"></i>Website theme</button>
           <button data-pane="logs"><i class="bi bi-terminal"></i>Server logs</button>
           <button data-pane="database"><i class="bi bi-database"></i>Database</button>
           <button data-pane="tools"><i class="bi bi-wrench-adjustable"></i>Tools &amp; tests</button>
@@ -102,6 +103,30 @@
           </div>
 
           <!-- ============ LOGS ============ -->
+          <!-- ============ WEBSITE THEME ============ -->
+          <div class="settings-pane" id="pane-theme">
+            <div class="section-card mb-3">
+              <div class="card-head"><div><h5>Website theme</h5><p>Choose how the public website (livinkey.com) looks. Only the developer can change this. The switch reaches visitors within about a minute &ndash; no redeploy needed.</p></div></div>
+              <div class="theme-choices" id="thChoices" role="radiogroup" aria-label="Website theme">
+                <button type="button" class="theme-choice" data-theme-val="normal" role="radio" aria-checked="false">
+                  <span class="tc-swatch tc-normal"><i class="bi bi-key-fill"></i></span>
+                  <span class="tc-name">Normal</span><span class="tc-desc">The standard Livinkey look: warm paper, fresh green.</span>
+                  <span class="tc-live chip chip-green" hidden>Live now</span>
+                </button>
+                <button type="button" class="theme-choice" data-theme-val="winter" role="radio" aria-checked="false">
+                  <span class="tc-swatch tc-winter"><i class="bi bi-snow2"></i></span>
+                  <span class="tc-name">Winter</span><span class="tc-desc">Falling snow, frosted buttons, snow-capped cards and drifts.</span>
+                  <span class="tc-live chip chip-green" hidden>Live now</span>
+                </button>
+              </div>
+              <div class="set-row mt-3" id="thSnowRow"><div><div class="s-title">Snowfall</div><div class="s-desc">Winter theme only. Lower it if visitors use older phones. &ldquo;Off&rdquo; keeps the snowy look but stops the falling flakes.</div></div>
+                <div class="s-ctl"><select class="form-select" id="thSnow" style="max-width:260px"><option value="light">Light</option><option value="normal">Normal</option><option value="heavy">Heavy blizzard</option><option value="off">Off (no falling snow)</option></select></div></div>
+              <div class="set-row"><div><div class="s-title">Preview before switching</div><div class="s-desc">Open the live site in a private preview. Only your browser sees it.</div></div>
+                <div class="s-ctl d-flex flex-wrap gap-2"><a class="btn btn-outline-brand btn-sm" target="_blank" rel="noopener" href="https://livinkey.com/home.html?theme=winter"><i class="bi bi-snow2"></i> Preview winter</a><a class="btn btn-outline-brand btn-sm" target="_blank" rel="noopener" href="https://livinkey.com/home.html?theme=normal"><i class="bi bi-brightness-high"></i> Preview normal</a></div></div>
+              <div class="d-flex align-items-center gap-3 mt-3 pt-3" style="border-top:1px solid var(--border)"><button class="btn btn-brand" id="thSave"><i class="bi bi-check2-circle"></i> Apply to website</button><span class="small text-muted-soft" id="thInfo">Loading…</span></div>
+            </div>
+          </div>
+
           <div class="settings-pane section-card" id="pane-logs">
             <div class="card-head"><div><h5>Server logs</h5><p>The latest output of the server (kept in memory, lost on restart). Request lines, errors and your own console messages.</p></div></div>
             <div class="d-flex flex-wrap gap-2 mb-2 align-items-center">
