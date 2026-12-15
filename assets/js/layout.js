@@ -149,6 +149,19 @@ const NAV_GROUPS = [
         { key: 'audit', label: 'Audit & sign-ins', icon: 'bi-shield-check', href: 'audit.html', permission: 'activity_logs' },
         { key: 'admins', label: 'Admins', icon: 'bi-shield-lock-fill', href: 'admins.html', permission: 'admins', superOnly: true, tag: 'SA' },
         { key: 'settings', label: 'Settings', icon: 'bi-gear-fill', href: 'settings.html' }
+    ]},
+    { label: 'Developer', items: [
+        { key: 'developer', label: 'Developer console', icon: 'bi-terminal-fill', href: 'developer.html', devOnly: true, tag: 'DEV',
+          submenu: [
+            { label: 'System status', icon: 'bi-heart-pulse', href: 'developer.html#overview' },
+            { label: 'Environment', icon: 'bi-sliders2', href: 'developer.html#environment' },
+            { label: 'Maintenance mode', icon: 'bi-cone-striped', href: 'developer.html#maintenance' },
+            { label: 'Server logs', icon: 'bi-terminal', href: 'developer.html#logs' },
+            { label: 'Database', icon: 'bi-database', href: 'developer.html#database' },
+            { label: 'Tools & tests', icon: 'bi-wrench-adjustable', href: 'developer.html#tools' },
+            { label: 'Accounts', icon: 'bi-person-lock', href: 'developer.html#accounts' },
+            { label: 'Audit trail', icon: 'bi-journal-text', href: 'developer.html#audit' }
+          ] }
     ]}
 ];
 window.LK_NAV_GROUPS = NAV_GROUPS;
@@ -159,7 +172,8 @@ function doRender(activeKey, pageTitle, pageSub) {
 
     const admin = session.admin || session;
     const role = session.role || admin.role || 'admin';
-    const isSuperAdmin = role === 'super_admin';
+    const isSuperAdmin = role === 'super_admin' || role === 'developer';
+    window.LK_IS_DEVELOPER = role === 'developer';
     const permissions = session.permissions || {};
     window.LK_ADMIN_PERMISSIONS = permissions;
     window.LK_ADMIN_ROLE = role;
@@ -170,6 +184,7 @@ function doRender(activeKey, pageTitle, pageSub) {
     if (window.location.hash === '#proofs' && activeKey === 'bills') finalActiveKey = 'proofs';
 
     const hasPermission = (m) => {
+        if (m.devOnly) return role === 'developer';
         if (m.superOnly) return isSuperAdmin;
         if (!m.permission) return true;
         if (isSuperAdmin) return true;
@@ -263,7 +278,7 @@ function doRender(activeKey, pageTitle, pageSub) {
                 <div class="dropdown">
                     <button class="profile-trigger" data-bs-toggle="dropdown" type="button" aria-label="Account menu">
                         <div class="avatar-circle">${E(initials)}</div>
-                        <div class="pt-text text-start d-none d-sm-block"><div class="pt-name">${E(userName)}</div><div class="pt-role">${isSuperAdmin ? 'Super Admin' : 'Admin'}</div></div>
+                        <div class="pt-text text-start d-none d-sm-block"><div class="pt-name">${E(userName)}</div><div class="pt-role">${role === 'developer' ? 'Developer' : isSuperAdmin ? 'Super Admin' : 'Admin'}</div></div>
                         <i class="bi bi-chevron-down small text-muted-soft d-none d-sm-inline"></i>
                     </button>
                     <div class="dropdown-menu dropdown-menu-end p-2" style="min-width:270px">

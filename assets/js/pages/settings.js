@@ -2,7 +2,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderLayout('settings', 'Settings', 'Your account, preferences and system status');
     const E = LKUI.esc, $ = (id) => document.getElementById(id);
     const s = Auth.getSession() || {};
-    const isSuper = s.role === 'super_admin';
+    const isSuper = lkIsSuper(s.role);
 
     function showPane(p) {
         document.querySelectorAll('.settings-pane').forEach(x => x.classList.toggle('active', x.id === 'pane-' + p));
@@ -21,7 +21,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('pfAvatar').textContent = name.split(' ').filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
     const prev = s.previous_login || {};
     $('pfKv').innerHTML = [
-        ['Role', isSuper ? 'Super Admin' : 'Admin'], ['Phone', s.phone || '—'],
+        ['Role', s.role === 'developer' ? 'Developer' : isSuper ? 'Super Admin' : 'Admin'], ['Phone', s.phone || '—'],
         ['Member since', s.created_at ? LKUI.fmtDateTime(s.created_at) : '—'],
         ['Previous sign-in', prev.at ? `${LKUI.fmtDateTime(prev.at)} (${LKUI.timeAgo(prev.at)})` : 'This is your first sign-in'],
         ['Previous device', prev.device || '—'], ['Previous IP address', prev.ip || '—'],

@@ -14,6 +14,9 @@ const API_CONFIG = {
     useMock: false
 };
 
+// Role helper: a developer has every super-admin power.
+window.lkIsSuper = window.lkIsSuper || function (role) { return role === 'super_admin' || role === 'developer'; };
+
 // Wake the API up as soon as any admin page opens (login page included).
 try { fetch(API_CONFIG.baseURL.replace(/\/api$/, '') + '/health', { mode: 'no-cors', priority: 'low' }).catch(function () {}); } catch (e) {}
 
@@ -324,6 +327,10 @@ async function _apiRequest(endpoint, method, data = null, isFormData = false) {
                 }, 1200);
             }
         }
+        // Maintenance mode: show the maintenance screen (the developer is never blocked).
+        if (response.status === 503 && result && result.code === 'MAINTENANCE' && window.LKMaint) {
+            window.LKMaint.apply({ server_time: (result.maintenance && result.maintenance.server_time) || Date.now(), active: result.maintenance || null, upcoming: null });
+        }
         throw {
             status: response.status,
             message: result.message || 'An error occurred',
@@ -333,10 +340,10 @@ async function _apiRequest(endpoint, method, data = null, isFormData = false) {
 
     // Consistent audit attribution in the admin console: every successful
     // state-changing request tells the current operator who performed it.
-    if (!isOnAuthPage() && ['POST','PUT','PATCH','DELETE'].includes(method) && result?.success) {
+    if (!isOnAuthPage() && ['POST','PUT','PATCH','DELETE'].includes(method) && result?.success && !String(endpoint).startsWith('/developer/')) {
         const session = Auth.getSession?.();
         const admin = session?.admin || session?.user || session || {};
-        const position = session?.role === 'super_admin' ? 'Super Admin' : 'Admin';
+        const position = session?.role === 'developer' ? 'Developer' : session?.role === 'super_admin' ? 'Super Admin' : 'Admin';
         if (admin?.name && typeof window.showToast === 'function') {
             window.showToast(`Recorded in audit log · ${admin.name} (${position})`, 'info');
         }
@@ -428,7 +435,7 @@ window.lkRenderDocPreview = async function (container, docId, label) {
 function getAdminPermissions() {
     const session = Auth.getSession();
     if (!session) return {};
-    if (session.role === 'super_admin') {
+    if (lkIsSuper(session.role)) {
         const allModules = ['tenants', 'guests', 'bills', 'pgs', 'maintenance', 'documents', 'feedbacks', 'activity_logs', 'expenses', 'checkouts', 'archive'];
         const perms = {};
         allModules.forEach(m => {
@@ -441,7 +448,7 @@ function getAdminPermissions() {
 
 function hasPermission(module, action) {
     const session = Auth.getSession();
-    if (session?.role === 'super_admin') return true;
+    if (lkIsSuper(session?.role)) return true;
     const permissions = getAdminPermissions();
     if (!permissions[module]) return false;
     return permissions[module][action] === true;
@@ -1497,3 +1504,131 @@ API.getForwardRecipients = async function() {
 API.getConversationUnreadCount = async function() {
     return apiRequest('/conversations/unread-count', 'GET');
 };
+
+
+// ============ MAINTENANCE BANNER / SCREEN ============
+// Shows (a) a countdown banner before a scheduled maintenance, (b) the blocking maintenance screen while a
+// "block" maintenance is running (not for the developer, who sees an orange reminder bar instead).
+(function () {
+    if (window.LKMaint) return;
+    let state = { active: null, upcoming: null };
+    let offset = 0;               // server clock - browser clock
+    let bar = null, overlay = null, tick = null, wasBlocked = false;
+
+    const css = document.createElement('style');
+    css.textContent = `
+      .lk-mbar{position:fixed;top:0;left:0;right:0;z-index:2600;display:flex;align-items:center;justify-content:center;gap:.75rem;flex-wrap:wrap;padding:.45rem 1rem;font:600 .82rem/1.3 system-ui,sans-serif;color:#fff;text-align:center}
+      .lk-mbar.info{background:#1d4ed8}.lk-mbar.warn{background:#b45309}.lk-mbar.dev{background:#c2410c}
+      .lk-mbar .cd{font-variant-numeric:tabular-nums;background:rgba(0,0,0,.22);border-radius:6px;padding:.1rem .5rem}
+      .lk-mbar a{color:#fff;text-decoration:underline}
+      body.lk-has-mbar{padding-top:var(--lk-mbar-h,40px)}
+      body.lk-has-mbar .sidebar{top:var(--lk-mbar-h,40px)}
+      body.lk-has-mbar .topbar{top:var(--lk-mbar-h,40px)}
+      .lk-mscreen{position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;padding:1.5rem;background:linear-gradient(160deg,#0e1410,#1c2a1f);color:#fff;text-align:center;font-family:system-ui,sans-serif}
+      .lk-mscreen .box{max-width:560px}
+      .lk-mscreen .ico{font-size:3.2rem;margin-bottom:.5rem}
+      .lk-mscreen h1{font-size:1.7rem;margin:.2rem 0 .6rem}
+      .lk-mscreen p{opacity:.85;font-size:1rem;margin:0 0 1.4rem;white-space:pre-line}
+      .lk-mscreen .cd{display:inline-block;font-size:2.3rem;font-weight:700;letter-spacing:.04em;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.08);border-radius:14px;padding:.5rem 1.2rem}
+      .lk-mscreen .sub{opacity:.6;font-size:.85rem;margin-top:.6rem}
+      .lk-mscreen button{margin-top:1.6rem;background:#92c24a;color:#0e1410;border:0;border-radius:10px;padding:.6rem 1.3rem;font-weight:700;cursor:pointer}`;
+    document.head.appendChild(css);
+
+    const now = () => Date.now() + offset;
+    const pad = (n) => String(n).padStart(2, '0');
+    const fmt = (ms) => {
+        const s = Math.max(0, Math.floor(ms / 1000));
+        const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+        return (d ? d + 'd ' : '') + pad(h) + ':' + pad(m) + ':' + pad(x);
+    };
+    const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const role = () => { try { return (Auth.getSession() || {}).role; } catch (e) { return null; } };
+
+    function setBar(kind, html) {
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.className = 'lk-mbar';
+            document.body.prepend(bar);
+        }
+        bar.className = 'lk-mbar ' + kind;
+        bar.innerHTML = html;
+        document.documentElement.style.setProperty('--lk-mbar-h', bar.offsetHeight + 'px');
+        document.body.classList.add('lk-has-mbar');
+    }
+    function clearBar() {
+        if (bar) { bar.remove(); bar = null; }
+        document.body.classList.remove('lk-has-mbar');
+    }
+    function clearOverlay() { if (overlay) { overlay.remove(); overlay = null; } }
+
+    function render() {
+        if (!document.body) return;
+        const a = state.active, u = state.upcoming;
+        const blocking = a && a.blocking;
+        const onAuth = typeof isOnAuthPage === 'function' && isOnAuthPage();
+        if (blocking && role() !== 'developer' && !onAuth) {
+            wasBlocked = true;
+            clearBar();
+            if (!overlay) {
+                overlay = document.createElement('div');
+                overlay.className = 'lk-mscreen';
+                document.body.appendChild(overlay);
+            }
+            overlay.innerHTML = '<div class="box"><div class="ico">🛠️</div><h1>' + esc(a.title || 'Maintenance in progress') + '</h1><p>' +
+                esc(a.message || 'We are making Livinkey better. Please check back soon.') + '</p>' +
+                (a.ends_at ? '<div class="cd" id="lkMCd">' + fmt(a.ends_at - now()) + '</div><div class="sub">until we are back</div>' : '<div class="sub">We will be back shortly.</div>') +
+                '<div><button type="button" id="lkMRetry">Check again</button></div></div>';
+            const b = overlay.querySelector('#lkMRetry'); if (b) b.onclick = () => poll(true);
+            return;
+        }
+        clearOverlay();
+        if (blocking && onAuth && role() !== 'developer') {   // login page: only the developer can get in
+            setBar('warn', '🛠 ' + esc(a.title) + ' – the system is under maintenance. Only the developer can sign in right now.' + (a.ends_at ? ' <span class="cd" data-end="' + a.ends_at + '">' + fmt(a.ends_at - now()) + '</span> left' : ''));
+        } else if (blocking) {          // developer
+            setBar('dev', '🛠 Maintenance mode is ON for users – you can still use everything. ' + (a.ends_at ? '<span class="cd" data-end="' + a.ends_at + '">' + fmt(a.ends_at - now()) + '</span> left' : '(no end time)') + ' <a href="developer.html#maintenance">Manage</a>');
+        } else if (a) {          // banner-only maintenance
+            setBar('info', '🛈 ' + esc(a.title) + (a.message ? ' – ' + esc(a.message) : '') + (a.ends_at ? ' · <span class="cd" data-end="' + a.ends_at + '">' + fmt(a.ends_at - now()) + '</span>' : ''));
+        } else if (u) {
+            setBar('warn', '⚠ Scheduled maintenance: <b>' + esc(u.title) + '</b> – starts in <span class="cd" data-start="' + u.starts_at + '">' + fmt(u.starts_at - now()) + '</span>' + (u.mode === 'block' ? ' · the system will be unavailable' : ''));
+        } else {
+            clearBar();
+            if (wasBlocked) { wasBlocked = false; window.location.reload(); }
+        }
+    }
+
+    function loop() {
+        document.querySelectorAll('.lk-mbar .cd[data-end]').forEach((el) => { el.textContent = fmt(Number(el.dataset.end) - now()); });
+        document.querySelectorAll('.lk-mbar .cd[data-start]').forEach((el) => { el.textContent = fmt(Number(el.dataset.start) - now()); });
+        const cd = document.getElementById('lkMCd');
+        if (cd && state.active && state.active.ends_at) cd.textContent = fmt(state.active.ends_at - now());
+        // a boundary was crossed -> ask the server what is true now
+        const a = state.active, u = state.upcoming;
+        if ((a && a.ends_at && now() >= a.ends_at) || (u && now() >= u.starts_at)) poll(true);
+    }
+
+    let polling = false;
+    async function poll(force) {
+        if (polling) return; polling = true;
+        try {
+            const r = await fetch(API_CONFIG.baseURL + '/public/maintenance?audience=admin', { cache: 'no-store' });
+            const j = await r.json();
+            if (j && j.data) apply(j.data);
+        } catch (e) { /* offline: keep what we know */ }
+        polling = false;
+    }
+
+    function apply(d) {
+        state = { active: d.active || null, upcoming: d.upcoming || null };
+        if (d.server_time) offset = d.server_time - Date.now();
+        render();
+    }
+
+    function start() {
+        poll();
+        tick = setInterval(loop, 1000);
+        setInterval(poll, 60000);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+    }
+    window.LKMaint = { apply, poll };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();

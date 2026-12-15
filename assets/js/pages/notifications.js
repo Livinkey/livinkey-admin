@@ -462,7 +462,7 @@ document.addEventListener("DOMContentLoaded", () => {
         // Get the current admin's ID for permission checking
         const session = Auth.getSession();
         const currentAdminId = session?.id || null;
-        const isSuperAdmin = session?.role === 'super_admin';
+        const isSuperAdmin = lkIsSuper(session?.role);
         
         container.innerHTML = historyData.slice(0, 20).map(h => {
             const badgeClass = h.recipient_type === 'all' ? 'all' : h.recipient_type === 'pg' ? 'pg' : 'individual';
@@ -639,7 +639,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // ============================================================
     window.clearAllHistory = function() {
         const session = Auth.getSession();
-        if (session?.role !== 'super_admin') {
+        if (!lkIsSuper(session?.role)) {
             showToast("Only Super Admins can clear all history.", "warning");
             return;
         }

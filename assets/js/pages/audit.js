@@ -2,7 +2,7 @@
 document.addEventListener('DOMContentLoaded', () => {
     renderLayout('audit', 'Audit & sign-ins', 'Every change made in this console, and who signed in');
     const E = LKUI.esc;
-    const isSuper = (Auth.getSession() || {}).role === 'super_admin';
+    const isSuper = lkIsSuper((Auth.getSession() || {}).role);
     const $ = (id) => document.getElementById(id);
     const PAGE = 100;
     let rows = [], total = 0, offset = 0, loading = false, tab = 'actions';

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="preconnect" href="https://api.livinkey.com" crossorigin>
+<meta charset="UTF-8">
+<script>(function(){try{var t=localStorage.getItem('lk_theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.setAttribute('data-theme',d?'dark':'light');r.setAttribute('data-bs-theme',d?'dark':'light');}catch(e){}})();</script>
+<meta name="color-scheme" content="light dark">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Developer console · Livinkey Admin</title>
+<link rel="icon" href="assets/img/black_logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" integrity="sha384-tViUnnbYAV00FLIhhi3v/dWt3Jxw4gZQcNoSCxCIFNJVCx7/D55/wXsrNIRANwdD" crossorigin="anonymous" rel="stylesheet">
+<link href="assets/css/style.css?v=2" rel="stylesheet">
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebarMount"></div>
+  <div class="main-area">
+    <div id="topbarMount"></div>
+    <main class="content-area" id="mainContent">
+      <div class="settings-layout">
+        <nav class="settings-nav" id="dvNav" aria-label="Developer sections">
+          <button class="active" data-pane="overview"><i class="bi bi-heart-pulse"></i>System status</button>
+          <button data-pane="environment"><i class="bi bi-sliders2"></i>Environment</button>
+          <button data-pane="maintenance"><i class="bi bi-cone-striped"></i>Maintenance mode</button>
+          <button data-pane="logs"><i class="bi bi-terminal"></i>Server logs</button>
+          <button data-pane="database"><i class="bi bi-database"></i>Database</button>
+          <button data-pane="tools"><i class="bi bi-wrench-adjustable"></i>Tools &amp; tests</button>
+          <button data-pane="accounts"><i class="bi bi-person-lock"></i>Accounts</button>
+          <button data-pane="audit"><i class="bi bi-journal-text"></i>Audit trail</button>
+        </nav>
+        <div style="min-width:0">
+
+          <!-- ============ SYSTEM STATUS ============ -->
+          <div class="settings-pane active" id="pane-overview">
+            <div class="section-card mb-3">
+              <div class="card-head"><div><h5>System status</h5><p>Live view of the server, database and connected services. Refreshes every 15 seconds.</p></div>
+                <div class="d-flex gap-2"><button class="btn btn-outline-brand btn-sm" id="btnDeep"><i class="bi bi-activity"></i> Run live checks</button><button class="btn btn-outline-brand btn-sm" id="btnOvRefresh"><i class="bi bi-arrow-repeat"></i></button></div></div>
+              <div id="ovCards" class="row g-3"></div>
+              <div id="deepBox" class="mt-3" hidden></div>
+            </div>
+            <div class="section-card mb-3"><div class="card-head"><div><h5>Connected services</h5><p>Whether each integration has its settings. Use "Run live checks" to really test them.</p></div></div><div id="ovIntegrations" class="row g-2"></div></div>
+            <div class="section-card mb-3"><div class="card-head"><div><h5>Scheduled jobs</h5><p>Reminders and clean-ups that run by themselves.</p></div></div><div class="table-responsive"><table class="data-table"><thead><tr><th>Job</th><th>Schedule</th><th>Last run</th><th>Took</th><th>Runs</th><th>Result</th></tr></thead><tbody id="ovJobs"></tbody></table></div></div>
+            <div class="section-card"><div class="card-head"><div><h5>Traffic &amp; errors</h5><p>Since the last restart.</p></div></div>
+              <div id="ovTraffic"></div>
+              <div class="row g-3 mt-1"><div class="col-lg-6"><div class="fw-semibold mb-2">Recent server errors (5xx)</div><div id="ovErrors"></div></div><div class="col-lg-6"><div class="fw-semibold mb-2">Slow requests (3 s +)</div><div id="ovSlow"></div></div></div></div>
+          </div>
+
+          <!-- ============ ENVIRONMENT ============ -->
+          <div class="settings-pane section-card" id="pane-environment">
+            <div class="card-head"><div><h5>Environment settings</h5><p>Everything that used to live in the <code>.env</code> file. A value saved here wins over the server's .env; "Revert" brings the .env value back. Secrets are never shown again after saving.</p></div></div>
+            <div id="envPending" class="alert alert-warning d-flex align-items-center justify-content-between gap-2 py-2" hidden>
+              <div><i class="bi bi-arrow-repeat me-1"></i><span id="envPendingTxt"></span></div><button class="btn btn-warning btn-sm" id="btnRestartEnv">Restart server</button></div>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              <input class="form-control" style="max-width:280px" id="envSearch" placeholder="Search a setting…" autocomplete="off">
+              <select class="form-select" style="max-width:240px" id="envGroup"><option value="">All groups</option></select>
+              <div class="form-check form-switch align-self-center ms-2"><input class="form-check-input" type="checkbox" id="envChanged"><label class="form-check-label" for="envChanged">Only changed here</label></div>
+            </div>
+            <div id="envList"></div>
+            <hr class="my-4">
+            <div class="fw-semibold mb-2">Add a custom variable</div>
+            <div class="row g-2" style="max-width:760px">
+              <div class="col-md-4"><input class="form-control" id="envNewKey" placeholder="NAME_IN_CAPITALS" autocomplete="off"></div>
+              <div class="col-md-5"><input class="form-control" id="envNewVal" placeholder="value" autocomplete="off"></div>
+              <div class="col-md-3 d-flex gap-2 align-items-center"><div class="form-check"><input class="form-check-input" type="checkbox" id="envNewSecret"><label class="form-check-label" for="envNewSecret">secret</label></div><button class="btn btn-outline-brand" id="envNewBtn">Add</button></div>
+            </div>
+            <div class="form-text">Custom variables are only useful if code reads them. They apply after a restart.</div>
+          </div>
+
+          <!-- ============ MAINTENANCE ============ -->
+          <div class="settings-pane" id="pane-maintenance">
+            <div class="section-card mb-3"><div class="card-head"><div><h5>Maintenance status</h5><p>What users see right now.</p></div></div><div id="mtState"></div></div>
+            <div class="section-card mb-3">
+              <div class="card-head"><div><h5 id="mtFormTitle">Announce maintenance</h5><p>Users see a banner with a countdown. In <strong>block</strong> mode, everything stops for the chosen audiences while it runs – only you can still work.</p></div></div>
+              <div class="row g-3" style="max-width:860px">
+                <div class="col-md-6"><label class="form-label">Title</label><input class="form-control" id="mtTitle" maxlength="160" placeholder="Scheduled upgrade"></div>
+                <div class="col-md-6"><label class="form-label">What happens to users</label>
+                  <select class="form-select" id="mtMode"><option value="block">Block everything – only the maintenance screen</option><option value="banner">Banner only – everything keeps working</option></select></div>
+                <div class="col-12"><label class="form-label">Message shown to users</label><textarea class="form-control" rows="2" id="mtMsg" maxlength="2000" placeholder="We are upgrading Livinkey. Everything will be back shortly."></textarea></div>
+                <div class="col-12"><label class="form-label d-block">Applies to</label>
+                  <div class="d-flex flex-wrap gap-3">
+                    <div class="form-check"><input class="form-check-input mt-target" type="checkbox" value="admin" id="mtTAdmin" checked><label class="form-check-label" for="mtTAdmin">Admin panel (not you)</label></div>
+                    <div class="form-check"><input class="form-check-input mt-target" type="checkbox" value="tenant" id="mtTTenant" checked><label class="form-check-label" for="mtTTenant">Tenant app</label></div>
+                    <div class="form-check"><input class="form-check-input mt-target" type="checkbox" value="guest" id="mtTGuest" checked><label class="form-check-label" for="mtTGuest">Guest app</label></div>
+                    <div class="form-check"><input class="form-check-input mt-target" type="checkbox" value="website" id="mtTWeb" checked><label class="form-check-label" for="mtTWeb">Public website API</label></div>
+                  </div></div>
+                <div class="col-md-4"><label class="form-label">Starts</label><select class="form-select" id="mtWhen"><option value="now">Right now</option><option value="later">At a chosen time</option></select></div>
+                <div class="col-md-4" id="mtStartWrap" hidden><label class="form-label">Start time</label><input type="datetime-local" class="form-control" id="mtStart"></div>
+                <div class="col-md-4"><label class="form-label">Show the countdown banner</label><select class="form-select" id="mtAnnounce"><option value="now">From now</option><option value="1h">1 hour before</option><option value="6h">6 hours before</option><option value="24h">24 hours before</option></select></div>
+                <div class="col-md-6"><label class="form-label">Ends</label>
+                  <div class="input-group"><select class="form-select" id="mtDur" style="max-width:220px"><option value="30">after 30 minutes</option><option value="60" selected>after 1 hour</option><option value="120">after 2 hours</option><option value="240">after 4 hours</option><option value="custom">at a chosen time</option><option value="open">I will end it myself</option></select>
+                  <input type="datetime-local" class="form-control" id="mtEnd" hidden></div></div>
+                <div class="col-12 d-flex gap-2"><button class="btn btn-brand" id="mtSave"><i class="bi bi-megaphone"></i> <span id="mtSaveTxt">Announce</span></button><button class="btn btn-outline-brand" id="mtCancelEdit" hidden>Cancel editing</button></div>
+              </div>
+            </div>
+            <div class="section-card"><div class="card-head"><div><h5>History</h5></div></div><div class="table-responsive"><table class="data-table"><thead><tr><th>Title</th><th>When</th><th>Applies to</th><th>Mode</th><th>State</th><th></th></tr></thead><tbody id="mtHistory"></tbody></table></div></div>
+          </div>
+
+          <!-- ============ LOGS ============ -->
+          <div class="settings-pane section-card" id="pane-logs">
+            <div class="card-head"><div><h5>Server logs</h5><p>The latest output of the server (kept in memory, lost on restart). Request lines, errors and your own console messages.</p></div></div>
+            <div class="d-flex flex-wrap gap-2 mb-2 align-items-center">
+              <select class="form-select" style="max-width:170px" id="lgLevel"><option value="">All levels</option><option value="error">Errors</option><option value="warn,error">Warnings + errors</option><option value="http">HTTP requests</option><option value="info">Info</option></select>
+              <input class="form-control" style="max-width:280px" id="lgSearch" placeholder="Filter text…" autocomplete="off">
+              <div class="form-check form-switch ms-1"><input class="form-check-input" type="checkbox" id="lgLive" checked><label class="form-check-label" for="lgLive">Live</label></div>
+              <button class="btn btn-outline-brand btn-sm ms-auto" id="lgClear"><i class="bi bi-eraser"></i> Clear</button>
+            </div>
+            <pre id="lgBox" class="dv-log" tabindex="0"></pre>
+          </div>
+
+          <!-- ============ DATABASE ============ -->
+          <div class="settings-pane section-card" id="pane-database">
+            <div class="card-head"><div><h5>Database <span class="chip chip-gray ms-1">read-only</span></h5><p>Look at tables and run SELECT queries. Nothing can be changed from here. Password / OTP / token columns are hidden. Results are limited to 500 rows.</p></div></div>
+            <div class="row g-3"><div class="col-lg-4"><div class="fw-semibold mb-2">Tables</div><div id="dbTables" class="dv-tables"></div></div>
+              <div class="col-lg-8"><textarea class="form-control dv-mono" rows="5" id="dbSql" spellcheck="false" placeholder="SELECT * FROM tenants ORDER BY id DESC LIMIT 20"></textarea>
+                <div class="d-flex gap-2 mt-2 align-items-center"><button class="btn btn-brand" id="dbRun"><i class="bi bi-play-fill"></i> Run</button><span class="text-muted-soft small">Ctrl + Enter</span><span class="ms-auto small text-muted-soft" id="dbInfo"></span></div>
+                <div class="table-responsive mt-3 dv-result" id="dbResult"></div></div></div>
+          </div>
+
+          <!-- ============ TOOLS ============ -->
+          <div class="settings-pane" id="pane-tools">
+            <div class="section-card mb-3"><div class="card-head"><div><h5>Send a test WhatsApp message</h5><p>Find out if a number really receives WhatsApp messages. Bigtos "accepts" every number first – the delivery check reads what really happened.</p></div></div>
+              <div class="row g-2" style="max-width:760px"><div class="col-md-4"><input class="form-control" id="twPhone" placeholder="+91 98xxxxxxxx" autocomplete="off"></div><div class="col-md-5"><input class="form-control" id="twMsg" placeholder="Optional message" autocomplete="off"></div><div class="col-md-3"><button class="btn btn-brand w-100" id="twSend">Send</button></div></div>
+              <div id="twResult" class="mt-3" hidden></div></div>
+            <div class="section-card mb-3"><div class="card-head"><div><h5>Send a test e-mail</h5><p>Uses the current SMTP settings.</p></div></div>
+              <div class="row g-2" style="max-width:560px"><div class="col-md-8"><input class="form-control" id="teTo" type="email" placeholder="you@example.com" autocomplete="off"></div><div class="col-md-4"><button class="btn btn-brand w-100" id="teSend">Send</button></div></div></div>
+            <div class="section-card mb-3"><div class="card-head"><div><h5>Caches</h5><p>Clears the API response cache and the maintenance state. Safe at any time.</p></div></div><button class="btn btn-outline-brand" id="btnCaches"><i class="bi bi-trash3"></i> Clear caches</button></div>
+            <div class="section-card"><div class="card-head"><div><h5>Restart server</h5><p>Stops the server process; your host (Render, PM2, Docker…) starts it again in about a minute. Needed after changing settings marked "restart".</p></div></div><button class="btn btn-danger" id="btnRestart"><i class="bi bi-power"></i> Restart server</button></div>
+          </div>
+
+          <!-- ============ ACCOUNTS ============ -->
+          <div class="settings-pane" id="pane-accounts">
+            <div class="section-card mb-3"><div class="card-head"><div><h5>Privileged accounts</h5><p>A Developer account can only be changed by that developer. The last developer can never step down.</p></div></div>
+              <div class="table-responsive"><table class="data-table"><thead><tr><th>Name</th><th>Role</th><th>Last sign-in</th><th>Status</th><th></th></tr></thead><tbody id="acBody"></tbody></table></div></div>
+            <div class="section-card"><div class="card-head"><div><h5>Create an account</h5><p>The new person receives a temporary password by WhatsApp / e-mail. Normal admins are created in <a href="admins.html">Admins</a>; use this for Super Admins and Developers.</p></div></div>
+              <div class="row g-2" style="max-width:860px"><div class="col-md-3"><input class="form-control" id="acName" placeholder="Full name"></div><div class="col-md-3"><input class="form-control" id="acEmail" type="email" placeholder="E-mail"></div><div class="col-md-2"><input class="form-control" id="acPhone" placeholder="+91…"></div><div class="col-md-2"><select class="form-select" id="acRole"><option value="super_admin">Super Admin</option><option value="developer">Developer</option><option value="admin">Admin</option></select></div><div class="col-md-2"><button class="btn btn-brand w-100" id="acCreate">Create</button></div></div></div>
+          </div>
+
+          <!-- ============ AUDIT ============ -->
+          <div class="settings-pane section-card" id="pane-audit">
+            <div class="card-head"><div><h5>Developer audit trail</h5><p>Every change made in this console: who, what, when, from where. Secret values are never recorded.</p></div></div>
+            <div class="table-responsive"><table class="data-table"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Target</th><th>Detail</th><th>IP</th></tr></thead><tbody id="auBody"></tbody></table></div>
+          </div>
+
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+<style>
+  .dv-log{background:#0b0f0c;color:#cfe8cf;border-radius:12px;padding:.75rem 1rem;height:62vh;overflow:auto;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;margin:0}
+  .dv-log .l-error{color:#ff8b8b}.dv-log .l-warn{color:#ffd479}.dv-log .l-http{color:#8fb8ff}.dv-log .l-debug{color:#9a9a9a}.dv-log .t{color:#6b7f6b}
+  .dv-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85rem}
+  .dv-tables{max-height:46vh;overflow:auto;border:1px solid var(--border);border-radius:12px}
+  .dv-tables button{display:flex;justify-content:space-between;width:100%;border:0;background:transparent;padding:.4rem .75rem;font-size:.82rem;text-align:left;color:inherit}
+  .dv-tables button:hover{background:var(--lk-green-50)}
+  .dv-result table{font-size:.8rem}.dv-result td{max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .env-group{margin-bottom:1.4rem}.env-group h6{font-family:var(--font-display);font-weight:700;margin:0 0 .5rem;display:flex;align-items:center;gap:.5rem}
+  .env-row{display:grid;grid-template-columns:minmax(200px,1fr) minmax(220px,1.4fr) auto;gap:.75rem;align-items:center;padding:.6rem 0;border-top:1px solid var(--border)}
+  .env-row .k{font:600 .72rem ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}
+  .env-row .info{border:0;background:transparent;color:var(--muted);padding:0 .25rem}
+  .env-desc{grid-column:1/-1;background:var(--lk-green-50);border-radius:10px;padding:.55rem .8rem;font-size:.8rem}
+  .env-row .btn-sm{white-space:nowrap}
+  @media (max-width:820px){.env-row{grid-template-columns:1fr}}
+  .dv-stat{border:1px solid var(--border);border-radius:14px;padding:.9rem 1rem;height:100%}
+  .dv-stat .big{font:700 1.35rem var(--font-display)}.dv-stat .lbl{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .dv-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:.4rem}.dv-dot.ok{background:#22a35a}.dv-dot.bad{background:#dc3545}.dv-dot.off{background:#9aa39b}
+  .dv-spark{display:flex;align-items:flex-end;gap:2px;height:56px}.dv-spark i{flex:1;background:var(--lk-green-dark);border-radius:2px 2px 0 0;min-height:2px;opacity:.85}.dv-spark i.e{background:#dc3545}
+  .dv-cd{font-variant-numeric:tabular-nums;font-weight:700}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/api.js"></script>
+<script src="assets/js/auth.js"></script>
+<script src="assets/js/layout.js"></script>
+<script src="assets/js/pages/developer.js"></script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 (function () {
     'use strict';
     const E = LKUI.esc;
-    const isSuper = (Auth.getSession() || {}).role === 'super_admin';
+    const isSuper = lkIsSuper((Auth.getSession() || {}).role);
     const canEdit = () => Permissions.hasPermission('pgs', 'edit');
     const $ = (id) => document.getElementById(id);
     const mk = (id, html) => { let el = $(id); if (el) el.remove(); el = document.createElement('div'); el.className = 'modal fade'; el.id = id; el.tabIndex = -1; el.innerHTML = html; document.body.appendChild(el); return new bootstrap.Modal(el); };

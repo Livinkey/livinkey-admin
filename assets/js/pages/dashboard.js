@@ -4,7 +4,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const E = LKUI.esc;
     const session = Auth.getSession() || {};
-    const isSuper = session.role === 'super_admin';
+    const isSuper = lkIsSuper(session.role);
     const perms = session.permissions || {};
     const can = (m, a = 'view') => isSuper || perms[m]?.[a] === true;
 
@@ -169,7 +169,7 @@ document.addEventListener('DOMContentLoaded', () => {
             row.hidden = false;
             document.getElementById('adminSeenBody').innerHTML = d.admins.map(a => `<tr>
                 <td data-label="Admin"><div class="fw-semibold">${E(a.name)}</div><div class="cell-sub">${E(a.email)}</div></td>
-                <td data-label="Role"><span class="chip ${a.role === 'super_admin' ? 'chip-blue' : 'chip-gray'}">${a.role === 'super_admin' ? 'Super Admin' : 'Admin'}</span></td>
+                <td data-label="Role"><span class="chip ${lkIsSuper(a.role) ? 'chip-blue' : 'chip-gray'}">${a.role === 'developer' ? 'Developer' : a.role === 'super_admin' ? 'Super Admin' : 'Admin'}</span></td>
                 <td data-label="Last sign-in">${LKUI.seen(a.last_login_at)}</td>
                 <td data-label="Device / IP"><span class="cell-sub">${E(a.last_login_ip || '—')}</span></td>
                 <td data-label="Total sign-ins">${Number(a.login_count || 0)}</td>

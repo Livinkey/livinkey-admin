@@ -18,7 +18,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const canMessage=Permissions.hasPermission('activity_logs','message');
     const canExport=Permissions.hasPermission('activity_logs','export');
-    const canDelete=((Auth.getSession()||{}).role==='super_admin')||Permissions.hasPermission('activity_logs','delete');
+    const canDelete=lkIsSuper((Auth.getSession()||{}).role)||Permissions.hasPermission('activity_logs','delete');
     const tlSel=new Set(); let tlUser=null, tlRows=[];
     if(!canExport) document.getElementById('exportBtn')?.classList.add('d-none');
     const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
