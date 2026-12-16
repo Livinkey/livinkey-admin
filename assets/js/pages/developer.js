@@ -306,8 +306,9 @@ document.addEventListener('DOMContentLoaded', () => {
             b.classList.toggle('selected', on); b.setAttribute('aria-checked', on ? 'true' : 'false');
             b.querySelector('.tc-live').hidden = b.dataset.themeVal !== thLive.theme;
         });
-        $('thSnowRow').style.opacity = thPick === 'winter' ? '1' : '.45';
-        $('thSnow').disabled = thPick !== 'winter';
+        const snowy = thPick === 'winter' || thPick === 'christmas';
+        $('thSnowRow').style.opacity = snowy ? '1' : '.45';
+        $('thSnow').disabled = !snowy;
         const dirty = thPick !== thLive.theme || $('thSnow').value !== thLive.snow;
         $('thSave').disabled = !dirty;
     }

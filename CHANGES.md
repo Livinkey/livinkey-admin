@@ -1,3 +1,7 @@
+# Developer console: Christmas / New Year theme card
+* Website theme now offers a third choice, **Christmas / New Year**, with its own swatch, "Preview Christmas" / "Preview New Year" buttons, and the Snowfall setting applies to Winter and Christmas.
+* Theme swatches now stretch to the full card width.
+
 # v4 – Winter theme (Dec 2026)
 * **Two website themes: Normal (unchanged) and Winter.** The developer switches between them in **Admin → Developer console → Website theme** (developer role only). The change reaches visitors within about a minute; no redeploy.
 * Winter look ("Frostline"): falling snow (two depth layers, drifts away from the pointer), icy palette, frosted navbar with snow on its roof, snow-capped buttons and cards, snowflake dividers, aurora hero with a snow drift at its feet, a deep snow bank in the footer, snowy splash screen and chatbot bubble.

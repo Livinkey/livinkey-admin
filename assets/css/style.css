@@ -1641,6 +1641,17 @@ html[data-theme="dark"]{
 .theme-choice.selected{border-color:var(--brand, #5E8A2E); box-shadow:0 0 0 4px rgba(94,138,46,.15);}
 .theme-choice .tc-name{font-weight:700;} .theme-choice .tc-desc{font-size:.82rem; color:var(--muted); line-height:1.4;}
 .theme-choice .tc-live{position:absolute; top:.7rem; right:.7rem;}
-.tc-swatch{height:84px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:2rem; margin-bottom:.4rem;}
+.tc-swatch{align-self:stretch; height:84px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:2rem; margin-bottom:.4rem;}
 .tc-normal{background:linear-gradient(135deg,#FBFBF6,#F1F5E8); color:#5E8A2E; border:1px solid rgba(20,23,15,.08);}
 .tc-winter{background:radial-gradient(circle at 25% 20%,#fff 0 2px,transparent 3px),radial-gradient(circle at 70% 35%,#fff 0 1.5px,transparent 2.5px),radial-gradient(circle at 50% 70%,#fff 0 2px,transparent 3px),linear-gradient(160deg,#DCEBF8,#8DB9E0 70%,#5B8FC0); color:#fff; border:1px solid rgba(20,40,70,.15);}
+
+.tc-xmas{position:relative; overflow:hidden; color:#F3D88A; border:1px solid rgba(217,169,63,.55);
+  background:
+    repeating-linear-gradient(-45deg,#C8323B 0 6px,#fff 6px 12px) top/100% 7px no-repeat,
+    radial-gradient(circle at 18% 62%,#F3D88A 0 2.2px,transparent 3px),
+    radial-gradient(circle at 80% 44%,#FF6B6B 0 2.2px,transparent 3px),
+    radial-gradient(circle at 62% 78%,#6BE0A0 0 2px,transparent 3px),
+    radial-gradient(circle at 34% 34%,#fff 0 1.4px,transparent 2.4px),
+    radial-gradient(circle at 90% 80%,#fff 0 1.6px,transparent 2.6px),
+    linear-gradient(135deg,#14573A,#0B3A27);}
+.tc-xmas i{filter:drop-shadow(0 2px 6px rgba(0,0,0,.35));}
