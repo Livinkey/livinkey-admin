@@ -683,9 +683,44 @@
             td.querySelectorAll(':scope > div:not(.lk-acts)').forEach(w => { if (!w.children.length && !w.textContent.trim()) w.remove(); });
         });
     }
+    /**
+     * Phone layout for EVERY data table (not only the ones enhanced by LKUI.table):
+     *  - wraps a bare table in .table-responsive so it can never spill out of its card,
+     *  - adds .lk-stack (cards below 768px),
+     *  - copies each column's header text onto its cells (data-label) and marks the first cell as the card title.
+     * Opt out with data-no-stack on the <table>.
+     */
+    function autoStack(root = document) {
+        root.querySelectorAll('table.data-table, table.table').forEach(t => {
+            if (t.hasAttribute('data-no-stack') || t.classList.contains('access-grid')) return;
+            t.classList.add('lk-stack');
+            const p = t.parentElement;
+            if (p && !p.classList.contains('table-responsive') && !p.classList.contains('lk-tablewrap')) {
+                const w = document.createElement('div'); w.className = 'table-responsive';
+                p.insertBefore(w, t); w.appendChild(t);
+            }
+            const head = t.tHead && t.tHead.rows.length ? t.tHead.rows[t.tHead.rows.length - 1] : null;
+            if (!head) return;
+            const labels = [];
+            [...head.cells].forEach(th => { const n = Math.max(1, th.colSpan || 1); for (let k = 0; k < n; k++) labels.push(th.textContent.replace(/\s+/g, ' ').trim()); });
+            [...(t.tBodies[0] ? t.tBodies[0].rows : [])].forEach(r => {
+                if (r.cells.length === 1 && r.cells[0].colSpan > 1) return;
+                let col = 0, first = true;
+                [...r.cells].forEach(c => {
+                    const span = Math.max(1, c.colSpan || 1);
+                    if (c.classList.contains('col-check')) return;
+                    if (!c.hasAttribute('data-label')) c.setAttribute('data-label', labels[col] || '');
+                    if (!c.getAttribute('data-label') && c.querySelector('.btn, .btn-icon, .lk-acts, .dropdown, a.lk-act')) c.classList.add('col-actions');
+                    if (first && !c.classList.contains('col-actions')) { c.classList.add('col-main'); first = false; }
+                    col += span;
+                });
+            });
+        });
+    }
+
     (function autoCompact() {
         let queued = false;
-        const run = () => { queued = false; try { compactActions(); } catch (e) { /* never break a page over cosmetics */ } };
+        const run = () => { queued = false; try { autoStack(); compactActions(); } catch (e) { /* never break a page over cosmetics */ } };
         const mo = new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(run); } });
         const start = () => { mo.observe(document.body, { childList: true, subtree: true }); run(); };
         if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
@@ -695,7 +730,7 @@
         theme: Theme,
         search: LKSearch, esc, debounce, parseDate, timeAgo, fmtDateTime, seen,
         toast, confirm: confirmDialog, prompt: promptDialog, runBatch,
-        table: enhanceTable, downloadCSV, ls: LS, actions, compactActions,
+        table: enhanceTable, downloadCSV, ls: LS, actions, compactActions, autoStack,
         onRefresh: (fn) => Refresh.register(fn), refresh: (m) => Refresh.run(m), refreshState: Refresh,
         setOnline
     };

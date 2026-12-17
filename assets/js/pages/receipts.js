@@ -259,33 +259,19 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     // ------------------------------------------------------------------ settings
-    const pad = $('stPad'), pctx = pad.getContext('2d'); let drawing = false, padDirty = false, sigCleared = false;
-    const padClear = () => { pctx.fillStyle = '#fff'; pctx.fillRect(0, 0, pad.width, pad.height); padDirty = false; };
-    const pos = (e) => { const r = pad.getBoundingClientRect(); const t = e.touches ? e.touches[0] : e; return [(t.clientX - r.left) * pad.width / r.width, (t.clientY - r.top) * pad.height / r.height]; };
-    const start = (e) => { drawing = true; const [x, y] = pos(e); pctx.beginPath(); pctx.moveTo(x, y); e.preventDefault(); };
-    const move = (e) => { if (!drawing) return; const [x, y] = pos(e); pctx.lineWidth = 2.6; pctx.lineCap = 'round'; pctx.strokeStyle = '#111'; pctx.lineTo(x, y); pctx.stroke(); padDirty = true; e.preventDefault(); };
-    const end = () => { drawing = false; };
-    pad.addEventListener('mousedown', start); pad.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
-    pad.addEventListener('touchstart', start, { passive: false }); pad.addEventListener('touchmove', move, { passive: false }); pad.addEventListener('touchend', end);
-    $('stPadClear').onclick = padClear;
-    $('stRemoveSig').onclick = () => { padClear(); sigCleared = true; LKUI.toast('The saved signature will be removed when you save.', 'info'); };
-    $('stFile').onchange = (e) => {
-        const f = e.target.files[0]; if (!f) return;
-        const img = new Image(); img.onload = () => { padClear(); const s = Math.min(pad.width / img.width, pad.height / img.height); pctx.drawImage(img, (pad.width - img.width * s) / 2, (pad.height - img.height * s) / 2, img.width * s, img.height * s); padDirty = true; URL.revokeObjectURL(img.src); };
-        img.onerror = () => LKUI.toast('That image could not be read.', 'warning'); img.src = URL.createObjectURL(f); e.target.value = '';
-    };
+    const sig = LKSigEditor.create($('sigEd'));
+    $('rcSetModal').addEventListener('shown.bs.modal', () => sig.shown());
     $('rcSettingsBtn').onclick = async () => {
         try {
             const res = await API.receipts.settings(), s = res.data;
             $('stAddress').value = s.address || ''; $('stContact').value = s.contact_line || ''; $('stTerms').value = (s.terms || []).join('\n'); $('stLabel').value = s.signatory_label || ''; $('stNext').value = s.next_number || '';
-            padClear(); sigCleared = false;
-            if (s.signature_data_url) { const img = new Image(); img.onload = () => { const k = Math.min(pad.width / img.width, pad.height / img.height); pctx.drawImage(img, (pad.width - img.width * k) / 2, (pad.height - img.height * k) / 2, img.width * k, img.height * k); }; img.src = s.signature_data_url; }
+            sig.loadSaved(s.signature_data_url || null);
             modal('rcSetModal').show();
         } catch (e) { fail(e, 'Could not load the settings.'); }
     };
     $('stSave').onclick = async () => {
         const body = { address: $('stAddress').value, contact_line: $('stContact').value, terms: $('stTerms').value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 3), signatory_label: $('stLabel').value, next_number: $('stNext').value || null };
-        if (padDirty) body.signature_data_url = pad.toDataURL('image/jpeg', 0.85); else if (sigCleared) body.signature_data_url = null;
+        const r = sig.result(); if (r) body.signature_data_url = r.dataUrl;
         try { await API.receipts.saveSettings(body); LKUI.toast('Receipt settings saved', 'success'); modal('rcSetModal').hide(); } catch (e) { fail(e, 'Could not save the settings.'); }
     };
 

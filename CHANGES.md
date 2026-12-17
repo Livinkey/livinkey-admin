@@ -61,3 +61,10 @@
 - Backend was smoke-tested (auth, tokens, webhook rejection, CORS) but not against your live DB or gateways.
 - I made targeted UX improvements, not a ground-up visual redesign of all 27k lines of app UI.
 - Login/OTP lockouts are in-memory (fine for one server instance; use Redis if you scale out).
+
+## Update: mobile tables + receipt signature editor
+- Fixed the three-dots (more actions) menu: a CSS animation was overriding the menu position, throwing it off-screen (all devices).
+- Every data table now becomes clean cards on phones (auto labels, first cell as title, checkbox top-right); tablets scroll inside the card.
+- Tenant cards: avatar sits beside the name. Meter readings and Activity tables merge related fields into fewer columns.
+- Receipt settings: signature can be uploaded or drawn, cropped to the exact receipt box shape, background removed (transparent PNG), ink colour chosen.
+- Backend: receipt PDF prints PNG (with transparency) or JPEG signatures; no DB change needed.

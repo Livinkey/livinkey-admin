@@ -46,13 +46,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
     async function loadUsers() {
         const tbody=document.getElementById("usersTbody");
-        PAGE_LOADER.table(tbody, 8, 'Loading activity...');
+        PAGE_LOADER.table(tbody, 4, 'Loading activity...');
         try {
             const r=await API.activityLogs.users(params());
             users=r.data||[];
             renderUsers();
         } catch(e) {
-            tbody.innerHTML=`<tr><td colspan="7" class="text-center py-5 text-danger">${esc(e.message||"Failed to load activity")}</td></tr>`;
+            tbody.innerHTML=`<tr><td colspan="4" class="text-center py-5 text-danger">${esc(e.message||"Failed to load activity")}</td></tr>`;
         }
     }
 
@@ -66,18 +66,15 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("pageInfo").textContent=`Page ${page} of ${totalPages} · ${data.length} users`;
         document.getElementById("prevPage").disabled=page<=1;
         document.getElementById("nextPage").disabled=page>=totalPages;
-        if(!data.length){tbody.innerHTML='<tr><td colspan="7" class="text-center py-5 text-muted-soft">No users found.</td></tr>';return;}
+        if(!data.length){tbody.innerHTML='<tr><td colspan="4" class="text-center py-5 text-muted-soft">No users found.</td></tr>';return;}
         tbody.innerHTML=visible.map(u=>`
           <tr>
-            <td><div class="fw-semibold">${esc(u.full_name||"—")}</div><div class="small text-muted-soft">${esc(u.email||"")}</div></td>
-            <td>${u.role==="guest"?"Guest":"Tenant"}</td>
-            <td>${esc(u.pg_name||"—")}</td>
-            <td>${u.installed
+            <td data-label="User"><div class="cell-stack"><span class="cs-main">${esc(u.full_name||"—")}</span><span class="cs-sub ellip" title="${esc(u.email||"")}">${esc(u.email||"")}</span><span class="cs-sub">${u.role==="guest"?"Guest":"Tenant"} · ${esc(u.pg_name||"No PG")}</span></div></td>
+            <td data-label="App status"><div class="cell-stack"><div class="cell-chips">${u.installed
               ? (u.logged_in ? '<span class="badge bg-success-subtle text-success">Installed</span>' : '<span class="badge bg-success-subtle text-success">Installed</span> <span class="badge bg-warning-subtle text-warning" title="The app is on the phone but the person is logged out">Logged out</span>')
-              : (u.uninstalled ? '<span class="badge bg-danger-subtle text-danger" title="The phone no longer has the app">Uninstalled</span>' : '<span class="badge bg-secondary-subtle text-secondary" title="Never opened the app">Never installed</span>')}${u.app_version ? `<div class="small text-muted-soft">v${esc(u.app_version)}</div>` : ''}</td>
-            <td>${date(u.last_app_activity)}</td>
-            <td><button class="btn btn-sm btn-outline-brand" onclick="openTimeline(${u.id},'${esc(u.full_name||"User")}','${u.role}')"><i class="bi bi-clock-history me-1"></i>Timeline</button></td>
-            <td class="text-end">${canMessage
+              : (u.uninstalled ? '<span class="badge bg-danger-subtle text-danger" title="The phone no longer has the app">Uninstalled</span>' : '<span class="badge bg-secondary-subtle text-secondary" title="Never opened the app">Never installed</span>')}${u.app_version ? ` <span class="cs-sub">v${esc(u.app_version)}</span>` : ''}</div><span class="cs-sub">Last active: ${date(u.last_app_activity)}</span></div></td>
+            <td data-label="Recent activity"><button class="btn btn-sm btn-outline-brand" onclick="openTimeline(${u.id},'${esc(u.full_name||"User")}','${u.role}')"><i class="bi bi-clock-history me-1"></i>Timeline</button></td>
+            <td class="text-end" data-label="">${canMessage
               ? `<button class="btn btn-sm btn-icon" title="Send Message" onclick="openMessage(${u.id},'${esc(u.full_name||"User")}')"><i class="bi bi-chat-left-text"></i></button>`
               : `<button class="btn btn-sm btn-icon" title="Message permission required" disabled><i class="bi bi-lock"></i></button>`}</td>
           </tr>`).join("");

@@ -21,13 +21,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const filters = () => ({ pg_id: $('fPg').value, month: $('fMonth').value, from: $('fFrom').value, to: $('fTo').value, q: $('fQ').value.trim() });
 
     async function load() {
-        $('tbody').innerHTML = '<tr><td colspan="16" class="text-center py-5 text-muted-soft">Loading…</td></tr>';
+        $('tbody').innerHTML = '<tr><td colspan="8" class="text-center py-5 text-muted-soft">Loading…</td></tr>';
         try {
             const r = await API.electricity.readings({ ...filters(), limit: PAGE, offset: page * PAGE });
             rows = r.data || []; total = r.total || 0;
             renderKpis(r); render();
         } catch (e) {
-            $('tbody').innerHTML = `<tr><td colspan="16" class="text-center py-5 text-danger">${E(e.message || 'Could not load readings')}</td></tr>`;
+            $('tbody').innerHTML = `<tr><td colspan="8" class="text-center py-5 text-danger">${E(e.message || 'Could not load readings')}</td></tr>`;
         }
     }
 
@@ -41,22 +41,21 @@ document.addEventListener('DOMContentLoaded', () => {
     function render() {
         $('deleteFilteredBtn').hidden = !canDelete || total === 0;
         if (!rows.length) {
-            $('tbody').innerHTML = '<tr><td colspan="16" class="text-center py-5 text-muted-soft">No meter readings found for this selection.</td></tr>';
+            $('tbody').innerHTML = '<tr><td colspan="8" class="text-center py-5 text-muted-soft">No meter readings found for this selection.</td></tr>';
         } else {
             $('tbody').innerHTML = rows.map(r => {
                 const dual = r.meter_mode === 'dual';
                 const m = mainUnits(r);
+                const reading = (prev, cur, units) => `<div class="cell-stack"><span class="cs-main">${num(prev)} → ${num(cur)}</span><span class="cs-sub">${num(units)} units</span></div>`;
                 return `<tr>
-                  <td><input type="checkbox" class="form-check-input rowchk" data-id="${r.id}" ${selected.has(r.id) ? 'checked' : ''} ${canDelete ? '' : 'disabled'}></td>
-                  <td class="text-nowrap">${dt(r.recorded_at)}</td>
-                  <td><div class="fw-semibold">${E(r.tenant_name || '—')}</div>${r.bill_group_id ? '<div class="small text-muted-soft">Shared room bill</div>' : ''}</td>
-                  <td>${E(r.pg_name || '—')}</td><td>${E(r.room_number || '—')}</td><td class="text-nowrap">${E(monthLabel(r.billing_month))}</td>
-                  <td class="text-end">${num(r.previous_reading)}</td><td class="text-end">${num(r.current_reading)}</td><td class="text-end">${num(m)}</td>
-                  <td class="text-end">${dual ? num(r.inverter_previous_reading) : '—'}</td><td class="text-end">${dual ? num(r.inverter_current_reading) : '—'}</td><td class="text-end">${dual ? num(r.inverter_units) : '—'}</td>
-                  <td class="text-end fw-semibold">${num(r.units)}</td>
-                  <td class="text-end">${fmtINR(r.amount || 0)}</td>
-                  <td><span class="chip ${r.bill_status === 'paid' ? 'chip-green' : r.bill_status === 'partially_paid' ? 'chip-amber' : 'chip-red'}">${E(String(r.bill_status || '—').replace(/_/g, ' '))}</span></td>
-                  <td class="text-end">${canDelete ? `<button class="btn-icon" title="Delete this reading" data-del="${r.id}"><i class="bi bi-trash3"></i></button>` : ''}</td>
+                  <td class="col-check"><input type="checkbox" class="form-check-input rowchk" data-id="${r.id}" ${selected.has(r.id) ? 'checked' : ''} ${canDelete ? '' : 'disabled'}></td>
+                  <td data-label="Tenant"><div class="cell-stack"><span class="cs-main">${E(r.tenant_name || '—')}</span><span class="cs-sub">${E(r.pg_name || '—')} · Room ${E(r.room_number || '—')}</span>${r.bill_group_id ? '<span class="cs-sub">Shared room bill</span>' : ''}</div></td>
+                  <td data-label="Recorded"><div class="cell-stack"><span class="cs-main">${dt(r.recorded_at)}</span><span class="cs-sub">Bill month: ${E(monthLabel(r.billing_month))}</span></div></td>
+                  <td data-label="Main meter">${reading(r.previous_reading, r.current_reading, m)}</td>
+                  <td data-label="Inverter meter">${dual ? reading(r.inverter_previous_reading, r.inverter_current_reading, r.inverter_units) : '<span class="text-muted-soft">—</span>'}</td>
+                  <td class="text-end" data-label="Usage"><div class="cell-stack align-items-end"><span class="cs-main">${num(r.units)} units</span><span class="cs-sub">${fmtINR(r.amount || 0)}</span></div></td>
+                  <td data-label="Bill"><span class="chip ${r.bill_status === 'paid' ? 'chip-green' : r.bill_status === 'partially_paid' ? 'chip-amber' : 'chip-red'}">${E(String(r.bill_status || '—').replace(/_/g, ' '))}</span></td>
+                  <td class="text-end" data-label="">${canDelete ? `<button class="btn-icon" title="Delete this reading" data-del="${r.id}"><i class="bi bi-trash3"></i></button>` : ''}</td>
                 </tr>`;
             }).join('');
         }

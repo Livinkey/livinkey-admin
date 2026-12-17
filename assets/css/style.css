@@ -63,6 +63,7 @@ a:hover{color:var(--lk-green-dark);}
 .skip-link:focus{top:12px; color:#fff;}
 
 /* ---------- 3. Controls ---------- */
+.btn{max-width:100%;}
 .btn{font-family:var(--font-ui); font-weight:600; border-radius:var(--r-sm); padding:.5rem 1rem; font-size:.875rem; letter-spacing:-.003em; transition:background .15s, border-color .15s, color .15s, box-shadow .15s, transform .12s; display:inline-flex; align-items:center; justify-content:center; gap:.4rem; line-height:1.35;}
 .btn:active:not(:disabled){transform:translateY(1px);}
 .btn-sm{padding:.34rem .7rem; font-size:.8rem; border-radius:7px;}
@@ -383,23 +384,39 @@ body.is-offline .offline-banner{display:block;}
 /* rows hidden by client-side paging must stay hidden in every layout */
 .data-table tbody tr[hidden]{display:none!important;}
 
-/* Mobile: any wide data table becomes a stack of cards (labels come from <th>) */
+/* Mobile: every data table becomes a stack of cards (labels come from <th>, stamped by LKUI.autoStack).
+   Label sits in a left gutter, value beside it, so ANY cell content (text, chips, buttons) flows naturally. */
 @media (max-width:767px){
-  .data-table.lk-stack{display:block;}
-  .data-table.lk-stack thead{display:none;}
-  .data-table.lk-stack tbody{display:block;}
-  .data-table.lk-stack tbody tr{display:block; border:1px solid var(--border); border-radius:var(--r); margin-bottom:.7rem; padding:.35rem .85rem; background:var(--surface); box-shadow:var(--shadow-xs);}
-  .data-table.lk-stack tbody tr:hover{background:var(--surface);}
-  .data-table.lk-stack tbody td{display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; padding:.5rem 0; border-bottom:1px dashed var(--border); text-align:right; font-size:.84rem;}
-  .data-table.lk-stack tbody td:last-child{border-bottom:none;}
-  .data-table.lk-stack tbody td::before{content:attr(data-label); font-size:.7rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); text-align:left; flex-shrink:0; padding-top:.15rem;}
-  .data-table.lk-stack tbody td[data-label=""]::before,.data-table.lk-stack tbody td:not([data-label])::before{display:none;}
-  .data-table.lk-stack tbody td.col-check{justify-content:flex-start; border-bottom:none; padding-bottom:0;}
-  .data-table.lk-stack tbody td[colspan]{display:block; text-align:center;}
-  .data-table.lk-stack tbody td[colspan]::before{display:none;}
-  .data-table.lk-stack tbody td.text-end{justify-content:flex-end; flex-wrap:wrap;}
-  .table-responsive{overflow:visible;}
-  .activity-table{min-width:0!important;}
+  .table-responsive{overflow:visible!important;}
+  table.lk-stack.lk-stack,table.lk-stack.lk-stack tbody{display:block; width:100%; min-width:0!important;}
+  table.lk-stack.lk-stack thead{display:none;}
+  table.lk-stack.lk-stack tbody tr{display:block; position:relative; border:1px solid var(--border); border-radius:var(--r); margin-bottom:.7rem; padding:.2rem .9rem; background:var(--surface); box-shadow:var(--shadow-xs);}
+  table.lk-stack.lk-stack tbody tr:hover{background:var(--surface);}
+  table.lk-stack.lk-stack tbody tr td{display:block; position:relative; min-width:0; width:auto!important; padding:.55rem 0 .55rem 40%; border-bottom:1px dashed var(--border); text-align:left; font-size:.84rem; overflow-wrap:anywhere; white-space:normal!important; min-height:2rem;}
+  table.lk-stack.lk-stack tbody tr td:last-child{border-bottom:none;}
+  table.lk-stack.lk-stack tbody tr td::before{content:attr(data-label); position:absolute; left:0; top:.62rem; width:36%; font-size:.68rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); line-height:1.35; overflow-wrap:break-word;}
+  /* first cell = card title; no label, full width, room for the checkbox on the right */
+  table.lk-stack.lk-stack tbody tr td.col-main{padding:.75rem 2.1rem .7rem 0; border-bottom:1px solid var(--border); font-size:.9rem;}
+  table.lk-stack.lk-stack tbody tr td.col-main::before{display:none;}
+  /* unlabeled cells and action cells use the full width */
+  table.lk-stack.lk-stack tbody tr td[data-label=""],table.lk-stack.lk-stack tbody tr td.col-actions{padding-left:0;}
+  table.lk-stack.lk-stack tbody tr td[data-label=""]::before,table.lk-stack.lk-stack tbody tr td.col-actions::before{display:none;}
+  table.lk-stack.lk-stack tbody tr td.col-actions{border-top:1px solid var(--border); border-bottom:none; margin-top:.15rem; padding-top:.7rem; padding-bottom:.6rem;}
+  table.lk-stack.lk-stack tbody tr td.text-end,table.lk-stack.lk-stack tbody tr td.text-center{text-align:left!important;}
+  table.lk-stack.lk-stack tbody tr td.col-check{position:absolute; top:.7rem; right:.55rem; left:auto; width:auto!important; min-height:0; padding:0; border:0; z-index:2;}
+  table.lk-stack.lk-stack tbody tr td.col-check::before{display:none;}
+  table.lk-stack.lk-stack tbody tr td.col-check input{width:20px; height:20px;}
+  table.lk-stack.lk-stack tbody tr td[colspan]{display:block; padding:1rem 0; text-align:center!important;}
+  table.lk-stack.lk-stack tbody tr td[colspan]::before{display:none;}
+  table.lk-stack.lk-stack tbody tr td img,table.lk-stack.lk-stack tbody tr td video{max-width:100%; height:auto;}
+  table.lk-stack.lk-stack tbody tr td .btn-group,table.lk-stack.lk-stack tbody tr td .d-flex{flex-wrap:wrap;}
+  table.lk-stack.lk-stack tbody tr td .cell-stack .cs-sub.ellip{max-width:100%; white-space:normal; overflow-wrap:anywhere;}
+  table.lk-stack.lk-stack tbody tr td .cell-stack.align-items-end{align-items:flex-start!important;}
+  .activity-table,.meter-table{min-width:0!important;}
+}
+/* Tablets / small laptops: a wide table scrolls inside its own card, never over the page */
+@media (min-width:768px){
+  .table-responsive{overflow-x:auto; overflow-y:visible; max-width:100%;}
 }
 
 /* ---------- 8. Overlays ---------- */
@@ -411,7 +428,9 @@ body.is-offline .offline-banner{display:block;}
 .modal-footer{border-top:1px solid var(--border); padding:.85rem 1.35rem; background:var(--surface-2); border-radius:0 0 var(--r-lg) var(--r-lg); gap:.5rem;}
 .btn-close:focus{box-shadow:0 0 0 3px rgba(146,194,74,.3);}
 .modal.fade .modal-dialog{transition:transform .22s var(--ease);}
-.dropdown-menu{border:1px solid var(--border); border-radius:var(--r); box-shadow:var(--shadow); padding:.4rem; font-size:.86rem; animation:lk-fade .14s both;}
+.dropdown-menu{border:1px solid var(--border); border-radius:var(--r); box-shadow:var(--shadow); padding:.4rem; font-size:.86rem; animation:lk-fade-op .14s both;}
+/* opacity only: a transform keyframe (fill-mode both) overrides Popper's inline translate and throws menus off-screen */
+@keyframes lk-fade-op{from{opacity:0;} to{opacity:1;}}
 .dropdown-item{border-radius:7px; padding:.45rem .7rem; font-weight:550;}
 .dropdown-item:hover,.dropdown-item:focus{background:var(--lk-green-50); color:var(--ink);}
 .dropdown-item:active{background:var(--lk-green-100); color:var(--ink);}
@@ -1513,8 +1532,8 @@ a.btn.is-loading { pointer-events: none; }
 
 /* Meter readings: grouped header + comfortable numeric columns */
 .meter-table thead th.mr-group{border-bottom:1px solid var(--border); background:var(--lk-green-50); color:var(--lk-green-darker);}
-.meter-table td, .meter-table th{white-space:nowrap; vertical-align:middle;}
-.meter-table td:nth-child(3){white-space:normal; min-width:150px;}
+.meter-table td, .meter-table th{vertical-align:middle;}
+.meter-table td .cs-main{white-space:nowrap;}
 
 
 /* ---- Shared search box (LKSearch) ---- */
@@ -1604,32 +1623,30 @@ html[data-theme="dark"]{
 .person .avatar-circle{width:38px; height:38px; font-size:.82rem; margin-top:.1rem;}
 .person .person-body{min-width:0;}
 
-/* Tenants table (6 grouped columns) -> cards on phones */
+/* Tenants cards on phones: avatar sits beside the name (inside the title cell) */
 @media (max-width:767px){
-  .tenants-v2.lk-stack tbody tr{padding:.85rem .9rem .7rem; border-radius:16px;}
-  .tenants-v2.lk-stack tbody td{padding:.45rem 0; align-items:center;}
-  .tenants-v2.lk-stack tbody td:first-child{display:block; text-align:left; border-bottom:1px solid var(--border); padding-bottom:.7rem; margin-bottom:.2rem;}
-  .tenants-v2.lk-stack tbody td:first-child::before{display:none;}
-  .tenants-v2.lk-stack tbody td .cell-stack{align-items:flex-end; text-align:right;}
-  .tenants-v2.lk-stack tbody td:first-child .cell-stack,.tenants-v2.lk-stack tbody td:first-child .person{align-items:flex-start; text-align:left;}
-  .tenants-v2.lk-stack tbody td .cell-chips{justify-content:flex-end;}
-  .tenants-v2.lk-stack tbody td.col-actions{display:block; border-bottom:none; padding-top:.7rem; margin-top:.2rem; border-top:1px solid var(--border);}
-  .tenants-v2.lk-stack tbody td.col-actions::before{display:none;}
-  .tenants-v2.lk-stack .lk-acts{width:100%; justify-content:space-between;}
-  .tenants-v2.lk-stack .lk-acts .lk-act{flex:1 1 0; width:auto; height:40px;}
-  .tenants-v2.lk-stack .lk-acts .lk-act .lk-act-label{display:inline;}
-  .tenants-v2.lk-stack .lk-acts .lk-act-more{flex:0 0 44px;}
-  .tenants-v2.lk-stack .lk-acts .lk-act-more .lk-act-label{display:none;}
-  .tenants-v2 .cs-sub.ellip{max-width:60vw;}
+  .tenants-v2.lk-stack tbody tr{border-radius:16px;}
+  .tenants-v2.lk-stack tbody tr td.col-main .person{display:flex; align-items:flex-start; gap:.75rem;}
+  .tenants-v2.lk-stack tbody tr td.col-main .avatar-circle{width:42px; height:42px; margin-top:0;}
+  .tenants-v2.lk-stack tbody tr td .cs-sub.ellip{max-width:100%; white-space:normal; display:flex!important; flex-wrap:nowrap!important; gap:.35rem; align-items:flex-start; overflow-wrap:anywhere;}
+  .tenants-v2.lk-stack tbody tr td.col-main{padding-right:0;}
+  .tenants-v2.lk-stack tbody tr td.col-main .cs-main{padding-right:2rem;}
+  .tenants-v2.lk-stack tbody tr td.col-main .cs-sub{display:flex!important; flex-wrap:nowrap!important; gap:.35rem; align-items:flex-start; overflow-wrap:anywhere;}
+  .tenants-v2.lk-stack tbody tr td.col-main .cs-sub > i{margin-top:.15rem; flex:0 0 auto;}
+  .tenants-v2.lk-stack tbody tr td .cs-sub.ellip > i{margin-top:.15rem;}
 }
-/* generic stacked tables: keep action cells compact on phones too */
+/* action groups inside stacked cards: full-width, evenly spaced */
 @media (max-width:767px){
-  .data-table.lk-stack tbody td .lk-acts{justify-content:flex-end;}
-  .data-table.lk-stack tbody td:last-child .lk-acts .lk-act{width:40px; height:40px;}
+  table.lk-stack.lk-stack td.col-actions .lk-acts{width:100%; justify-content:space-between; gap:.4rem;}
+  table.lk-stack.lk-stack td.col-actions .lk-acts > .lk-act,table.lk-stack.lk-stack td.col-actions .lk-acts > .btn-icon{flex:1 1 0; width:auto; height:42px; padding:0 .4rem;}
+  table.lk-stack.lk-stack td.col-actions .lk-acts .lk-act{white-space:nowrap; gap:.25rem; padding:0 .2rem; min-width:0;}
+  table.lk-stack.lk-stack td.col-actions .lk-acts .lk-act .lk-act-label{display:inline; font-size:.78rem;}
+  table.lk-stack.lk-stack td.col-actions .lk-acts > .dropdown{flex:0 0 46px;}
+  table.lk-stack.lk-stack td.col-actions .lk-acts .lk-act-more{width:46px; flex:0 0 46px; height:42px;}
+  table.lk-stack.lk-stack td.col-actions .lk-acts .lk-act-more .lk-act-label{display:none;}
 }
 /* keep dropdown menus above sticky headers and inside scroll containers */
-.table-responsive{overflow:visible;}
-@media (min-width:768px){ .table-responsive{overflow-x:auto; overflow-y:visible;} .table-responsive:has(.dropdown-menu.show){overflow:visible;} }
+@media (min-width:768px){ .table-responsive:has(.dropdown-menu.show){overflow:visible;} }
 .lk-act-menu .btn-icon .lk-menu-label{font-size:.86rem; font-weight:550;}
 .lk-acts > .btn-icon .lk-menu-label{display:none;}
 
@@ -1655,3 +1672,41 @@ html[data-theme="dark"]{
     radial-gradient(circle at 90% 80%,#fff 0 1.6px,transparent 2.6px),
     linear-gradient(135deg,#14573A,#0B3A27);}
 .tc-xmas i{filter:drop-shadow(0 2px 6px rgba(0,0,0,.35));}
+
+
+/* ---- Receipt settings: signature editor ---- */
+.sig-ed{border:1px solid var(--border); border-radius:var(--r); padding:.85rem; background:var(--surface-2);}
+.sig-box{position:relative; width:100%; max-width:428px; aspect-ratio:214/42; background:#fff; border:1.5px solid #111; border-radius:2px; padding:1.9% 1.9% 1.9%;}
+.sig-box > img,.sig-box > canvas{display:block; width:100%; height:100%; object-fit:fill;}
+.sig-box.is-transparent{background-color:#fff; background-image:linear-gradient(45deg,#e6e9e2 25%,transparent 25%,transparent 75%,#e6e9e2 75%),linear-gradient(45deg,#e6e9e2 25%,transparent 25%,transparent 75%,#e6e9e2 75%); background-size:14px 14px; background-position:0 0,7px 7px;}
+.sig-drop{display:flex; align-items:center; gap:.9rem; padding:1.1rem 1.2rem; border:2px dashed var(--border-strong); border-radius:var(--r); background:var(--surface); cursor:pointer; margin:0; color:var(--ink-soft); transition:.15s;}
+.sig-drop:hover,.sig-drop.over{border-color:var(--lk-green-dark); background:var(--lk-green-50);}
+.sig-drop i{font-size:1.8rem; color:var(--lk-green-darker);}
+.sig-drop small{color:var(--muted);}
+.sig-pad{display:block; width:100%; max-width:640px; aspect-ratio:3/1; touch-action:none; cursor:crosshair; border:1px solid var(--border-strong); border-radius:var(--r-sm); background:#fff; background-image:linear-gradient(transparent 74%,#c9d2bf 74%,#c9d2bf calc(74% + 1px),transparent calc(74% + 1px));}
+.sig-stage-wrap{width:100%; max-width:720px; margin-inline:auto;}
+.sig-stage{display:block; margin-inline:auto; max-width:100%; touch-action:none; cursor:grab; border-radius:var(--r-sm); border:1px solid var(--border-strong); user-select:none; -webkit-user-select:none;}
+.sig-stage:active{cursor:grabbing;}
+.sig-tools{display:flex; flex-wrap:wrap; align-items:center; gap:.45rem;}
+.sig-zoom{display:flex; align-items:center; gap:.5rem; flex:1 1 200px; margin:0; color:var(--muted); min-width:180px;}
+.sig-zoom input{flex:1; accent-color:var(--lk-green-dark);}
+.sig-opts{display:flex; flex-wrap:wrap; gap:1rem 1.5rem; align-items:flex-start; margin-top:.8rem; padding:.7rem .8rem; border:1px solid var(--border); border-radius:var(--r-sm); background:var(--surface);}
+.sig-opts > *{flex:1 1 220px;}
+.sig-bgopts .form-range{flex:1; accent-color:var(--lk-green-dark);}
+@media (max-width:575px){ .sig-tools .btn{flex:1 1 auto;} .sig-drop{flex-direction:column; text-align:center;} }
+html[data-theme="dark"] .sig-box{border-color:#d8dfd2;}
+.sig-opts .form-switch{padding-left:3.1em;}
+.sig-opts .form-switch .form-check-input{margin-left:-3.1em;}
+
+/* Tenants table: tighter columns so Actions stay visible on 1366px laptops (the table scrolls inside its card when still too narrow) */
+@media (min-width:768px){
+  .tenants-v2 thead th,.tenants-v2 tbody td{padding-left:.6rem; padding-right:.6rem;}
+  .tenants-v2 tbody td:nth-child(3){min-width:128px;}
+  .tenants-v2 .cell-stack .cs-sub.ellip{max-width:200px;}
+  .tenants-v2 .lk-acts{gap:.25rem;}
+  .tenants-v2 .lk-acts .lk-act{width:32px; height:32px;}
+  .tenants-v2 .col-check{width:38px; padding-left:.5rem; padding-right:.1rem;}
+}
+
+/* date pickers never force a page wider than the phone */
+input[type=date].form-control,input[type=time].form-control,input[type=month].form-control{min-width:0; max-width:100%;}
