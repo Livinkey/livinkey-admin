@@ -679,7 +679,61 @@
 
           <!-- Dynamic Floor Rooms -->
           <div id="floorsContainer"></div>
-        </div>
+        <div class="mt-4 pt-3 border-top">
+            <label class="form-label fw-semibold mb-1"><i class="bi bi-pen me-1"></i>Owner / Manager signature</label>
+            <div class="form-text mb-2 mt-0">Printed automatically on every tenant agreement PDF of this PG. Upload a photo or draw it, then crop and remove the background.</div>
+            <div class="sig-ed" id="pgSigEd">
+              <div class="sig-current" data-sig="current" hidden>
+                <div class="sig-box"><img data-sig="curImg" alt="Saved signature"></div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                  <span class="small text-muted-soft me-auto">Saved signature, as it prints.</span>
+                  <button class="btn btn-outline-brand btn-sm" type="button" data-sig="adjust"><i class="bi bi-crop me-1"></i>Re-crop</button>
+                  <button class="btn btn-soft-danger btn-sm" type="button" data-sig="remove"><i class="bi bi-trash3 me-1"></i>Remove</button>
+                </div>
+              </div>
+
+              <div class="btn-group w-100 sig-mode mb-2" role="group" aria-label="How to add a signature">
+                <button type="button" class="btn btn-outline-brand active" data-sig="modeUpload"><i class="bi bi-image me-1"></i>Upload photo</button>
+                <button type="button" class="btn btn-outline-brand" data-sig="modeDraw"><i class="bi bi-pen me-1"></i>Draw</button>
+              </div>
+
+              <div data-sig="uploadWrap">
+                <label class="sig-drop" data-sig="drop"><i class="bi bi-cloud-arrow-up"></i><span><b>Choose a photo or scan</b> of the signature<br><small>or drop it here · JPG / PNG · you crop it next</small></span>
+                  <input type="file" accept="image/*" hidden data-sig="file"></label>
+              </div>
+
+              <div data-sig="drawWrap" hidden>
+                <canvas class="sig-pad" data-sig="pad" width="1200" height="400" aria-label="Signature drawing area"></canvas>
+                <div class="d-flex gap-2 mt-2 flex-wrap"><button class="btn btn-outline-brand btn-sm" type="button" data-sig="padClear"><i class="bi bi-eraser me-1"></i>Clear</button>
+                  <button class="btn btn-brand btn-sm" type="button" data-sig="padUse"><i class="bi bi-check2 me-1"></i>Use this drawing</button></div>
+                <div class="form-text">Draw with your finger, pen or mouse. You can crop it in the next step.</div>
+              </div>
+
+              <div data-sig="editor" hidden>
+                <div class="sig-stage-wrap"><canvas class="sig-stage" data-sig="stage" aria-label="Crop area. Drag to move the picture."></canvas></div>
+                <div class="form-text mb-2">The green frame is the signature box on the receipt. Drag the picture to move it, pinch or use the slider to zoom.</div>
+                <div class="sig-tools">
+                  <label class="sig-zoom"><i class="bi bi-zoom-out"></i><input type="range" min="0" max="100" step="0.5" value="40" data-sig="zoom" aria-label="Zoom"><i class="bi bi-zoom-in"></i></label>
+                  <button class="btn btn-outline-brand btn-sm" type="button" data-sig="fit"><i class="bi bi-bounding-box-circles me-1"></i>Auto-fit</button>
+                  <button class="btn btn-outline-brand btn-sm" type="button" data-sig="rotate"><i class="bi bi-arrow-clockwise me-1"></i>Rotate</button>
+                  <button class="btn btn-outline-brand btn-sm" type="button" data-sig="resetView"><i class="bi bi-arrows-fullscreen me-1"></i>Whole picture</button>
+                  <button class="btn btn-outline-brand btn-sm" type="button" data-sig="another"><i class="bi bi-arrow-repeat me-1"></i>Different picture</button>
+                </div>
+                <div class="sig-opts">
+                  <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" role="switch" id="pgSigBg" data-sig="bg" checked><label class="form-check-label fw-semibold" for="pgSigBg">Remove background</label><div class="form-text mt-0">Keeps only the ink: paper, shadows and uneven light disappear.</div></div>
+                  <div class="sig-bgopts" data-sig="strengthWrap">
+                    <label class="small text-muted-soft d-flex align-items-center gap-2 mb-1">Strength<input type="range" min="0" max="100" value="40" class="form-range" data-sig="strength" aria-label="Background removal strength"></label>
+                    <label class="small text-muted-soft d-flex align-items-center gap-2 mb-0">Ink colour
+                      <select class="form-select form-select-sm w-auto" data-sig="ink"><option value="original">Original</option><option value="black">Black</option><option value="blue">Blue</option></select></label>
+                  </div>
+                </div>
+                <div class="mt-3"><div class="small fw-semibold mb-1">Result <span class="text-muted-soft fw-normal" data-sig="sizeInfo"></span></div>
+                  <div class="sig-box" data-sig="prevBox"><canvas data-sig="prev" width="1070" height="210"></canvas></div>
+                  <div class="form-text" data-sig="prevNote"></div></div>
+              </div>
+            </div>
+          </div>
+          </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-brand" data-bs-dismiss="modal">Cancel</button>
           <button type="submit" class="btn btn-brand">Save PG</button>
@@ -739,6 +793,7 @@
 <script src="assets/js/auth.js"></script>
 <script src="assets/js/layout.js"></script>
 <script src="assets/js/pg-extras.js"></script>
+<script src="assets/js/sig-editor.js"></script>
 <script src="assets/js/pages/pgs.js"></script>
 </body>
 </html>

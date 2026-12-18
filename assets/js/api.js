@@ -843,6 +843,9 @@ const API = {
     },
 
     pgs: {
+        /** default owner / manager signature of a PG (printed on its tenant agreement PDFs) */
+        getSignature: (id) => apiRequest(`/pgs/${id}/signature`, 'GET'),
+        saveSignature: (id, dataUrl) => apiRequest(`/pgs/${id}/signature`, 'PUT', { signature_data_url: dataUrl || null }),
         updateRoomCapacity: (roomId, capacity) => apiRequest(`/pgs/rooms/${roomId}/capacity`, 'PUT', { capacity }),
         create: (data, files) => {
             const formData = new FormData();

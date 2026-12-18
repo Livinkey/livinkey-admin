@@ -25,7 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('.settings-pane').forEach((x) => x.classList.toggle('active', x.id === 'pane-' + p));
         document.querySelectorAll('#dvNav button').forEach((b) => b.classList.toggle('active', b.dataset.pane === p));
         history.replaceState(null, '', '#' + p);
-        ({ overview: initOverview, environment: initEnv, maintenance: initMaint, theme: initTheme, logs: initLogs, database: initDb, tools: () => {}, accounts: loadAccounts, audit: loadAudit }[p] || (() => {}))();
+        ({ overview: initOverview, environment: initEnv, maintenance: initMaint, theme: initTheme, apptheme: initAppTheme, logs: initLogs, database: initDb, tools: () => {}, accounts: loadAccounts, audit: loadAudit }[p] || (() => {}))();
     }
     document.querySelectorAll('#dvNav button').forEach((b) => b.addEventListener('click', () => showPane(b.dataset.pane)));
     window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if ($('pane-' + h)) showPane(h); });
@@ -328,6 +328,51 @@ document.addEventListener('DOMContentLoaded', () => {
             thLive = { theme: r.data.theme, snow: r.data.snow }; thPick = thLive.theme; $('thSnow').value = thLive.snow;
             $('thInfo').textContent = 'Saved just now. Visitors see it within about a minute.'; toast(r.message || 'Theme updated');
         } catch (e) { err(e); } finally { busy(b, false); thPaint(); }
+    });
+
+    // ================================================================== APP THEME + ICON
+    let atLive = null, at = { mode: 'same', theme: 'normal', snow: 'normal', icon: 'default', message: '' }, atWebsite = { theme: 'normal', snow: 'normal' };
+    const THEME_NAME = { normal: 'Normal', winter: 'Winter', christmas: 'Christmas / New Year' };
+    const SNOW_NAME = { off: 'no snow', light: 'light snow', normal: 'normal snow', heavy: 'heavy snow' };
+    function atPaint() {
+        const mark = (sel, val, liveVal) => document.querySelectorAll(sel + ' .theme-choice').forEach((b) => {
+            const on = b.dataset.val === val; b.classList.toggle('selected', on); b.setAttribute('aria-checked', on ? 'true' : 'false');
+            b.querySelector('.tc-live').hidden = !atLive || b.dataset.val !== liveVal;
+        });
+        mark('#atModes', at.mode, atLive && atLive.mode); mark('#atThemes', at.theme, atLive && atLive.mode === 'manual' ? atLive.theme : null); mark('#atIcons', at.icon, atLive && atLive.icon);
+        const manual = at.mode === 'manual';
+        $('atManual').style.display = manual ? '' : 'none';
+        const theme = manual ? at.theme : atWebsite.theme, snow = manual ? at.snow : atWebsite.snow;
+        const snowy = theme === 'winter' || theme === 'christmas';
+        $('atSnowRow').style.opacity = snowy ? '1' : '.45'; $('atSnow').disabled = !snowy;
+        $('atEffective').innerHTML = `The app will show the <b>${E(THEME_NAME[theme] || theme)}</b> theme${snowy ? ` with ${E(SNOW_NAME[snow] || snow)}` : ''} and the <b>${E(at.icon)}</b> icon${manual ? '' : ' (theme follows the website)'}.`;
+        const dirty = !atLive || at.mode !== atLive.mode || at.icon !== atLive.icon || ($('atMsg').value.trim() !== (atLive.message || '')) || (manual && (at.theme !== atLive.theme || $('atSnow').value !== atLive.snow));
+        $('atSave').disabled = !dirty;
+    }
+    function atApply(d) {
+        atLive = { mode: d.mode, theme: d.theme, snow: d.snow, icon: d.icon, message: d.message || '' };
+        at = { ...atLive }; $('atSnow').value = d.snow; $('atMsg').value = d.message || '';
+        if (d.website) atWebsite = d.website;
+    }
+    async function initAppTheme() {
+        try {
+            const r = await R('/app-theme'); atApply(r.data);
+            $('atInfo').textContent = r.data.updated_at ? `Last changed ${LKUI.timeAgo(r.data.updated_at)}${r.data.updated_by ? ' by ' + r.data.updated_by : ''}` : 'Never changed – the app uses the normal theme and icon.';
+            atPaint();
+        } catch (e) { err(e); }
+    }
+    const atClick = (id, key) => $(id).addEventListener('click', (ev) => { const b = ev.target.closest('.theme-choice'); if (!b) return; at[key] = b.dataset.val; atPaint(); });
+    atClick('atModes', 'mode'); atClick('atThemes', 'theme'); atClick('atIcons', 'icon');
+    $('atSnow').addEventListener('change', () => { at.snow = $('atSnow').value; atPaint(); });
+    $('atMsg').addEventListener('input', atPaint);
+    $('atSave').addEventListener('click', async (ev) => {
+        const b = ev.currentTarget; busy(b, true, 'Applying…');
+        try {
+            const body = { mode: at.mode, icon: at.icon, message: $('atMsg').value.trim() };
+            if (at.mode === 'manual') { body.theme = at.theme; body.snow = $('atSnow').value; }
+            const r = await R('/app-theme', 'PUT', body); atApply(r.data);
+            $('atInfo').textContent = 'Saved just now. The app picks it up when it opens or returns to the foreground.'; toast(r.message || 'App theme saved');
+        } catch (e) { err(e); } finally { busy(b, false); atPaint(); }
     });
 
     // ================================================================== ACCOUNTS

@@ -81,7 +81,7 @@ document.addEventListener('DOMContentLoaded', () => {
             cv.innerHTML = `<div class="ptxt" style="font-family:${f[1]};font-weight:${f[2]};color:${S.color};text-align:${S.align};font-size:${Math.round(w * textFrac(t.length))}px">${E(t) || '<span style="opacity:.5">Your text appears here</span>'}</div>`;
         } else {
             cv.style.background = '#000'; cap.textContent = $('stCaption').value;
-            cv.innerHTML = !S.fileUrl ? '<div class="text-white-50 small">Choose a file</div>' : (S.kind === 'video' ? `<video src="${S.fileUrl}" autoplay muted loop playsinline></video>` : `<img src="${S.fileUrl}" alt="">`);
+            cv.innerHTML = !S.fileUrl ? '<div class="text-white-50 small">Choose a file</div>' : (S.kind === 'video' ? `<video src="${S.fileUrl}" autoplay muted loop playsinline></video>` : `<img class="bgblur" src="${S.fileUrl}" alt=""><img src="${S.fileUrl}" alt="">`);
         }
     }
     function setKind(k) {

@@ -603,6 +603,10 @@ TERMS & CONDITIONS
     // ============================================
     const pgModal = new bootstrap.Modal(document.getElementById("addPgModal"));
 
+    // Owner / manager signature of this PG (cropped + background removed by the shared signature editor)
+    const pgSig = LKSigEditor.create(document.getElementById("pgSigEd"));
+    document.getElementById("addPgModal").addEventListener("shown.bs.modal", () => pgSig.shown());
+
     document.querySelector('[data-bs-toggle="modal"][data-bs-target="#addPgModal"]')?.addEventListener("click", function() {
         if (!canAddPGs) {
             showToast("You don't have permission to add PGs.", "warning");
@@ -610,6 +614,7 @@ TERMS & CONDITIONS
         }
         document.getElementById("pgModalTitle").textContent = "Add PG";
         document.getElementById("pgForm").reset();
+        pgSig.loadSaved(null);
         document.getElementById("pgId").value = "";
         floorData = [];
         document.getElementById("pFloors").value = 1;
@@ -694,6 +699,8 @@ TERMS & CONDITIONS
                 }
             }
             renderFloors();
+            pgSig.loadSaved(null);
+            API.pgs.getSignature(p.id).then(r => { if (r && r.success && r.data && r.data.signature_data_url) pgSig.loadSaved(r.data.signature_data_url); }).catch(() => {});
             pgModal.show();
         } catch (error) {
             showToast("Error loading PG: " + error.message, "danger");
@@ -812,6 +819,13 @@ TERMS & CONDITIONS
             }
 
             if (res.success) {
+                // signature is saved separately (own endpoint); the PG itself is already saved at this point
+                const sigChange = pgSig.result();
+                const savedPgId = id || (res.data && (res.data.id || res.data.pg_id));
+                if (sigChange && savedPgId) {
+                    try { await API.pgs.saveSignature(savedPgId, sigChange.dataUrl); }
+                    catch (sigErr) { showToast("PG saved, but the signature could not be saved: " + (sigErr.message || "try again from Edit PG."), "warning"); }
+                }
                 showToast(res.message || `PG ${id ? 'updated' : 'added'} successfully.`, "success");
                 pgModal.hide();
                 loadPGs();
