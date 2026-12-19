@@ -108,27 +108,12 @@
           <div class="settings-pane" id="pane-theme">
             <div class="section-card mb-3">
               <div class="card-head"><div><h5>Website theme</h5><p>Choose how the public website (livinkey.com) looks. Only the developer can change this. The switch reaches visitors within about a minute &ndash; no redeploy needed.</p></div></div>
-              <div class="theme-choices" id="thChoices" role="radiogroup" aria-label="Website theme">
-                <button type="button" class="theme-choice" data-theme-val="normal" role="radio" aria-checked="false">
-                  <span class="tc-swatch tc-normal"><i class="bi bi-key-fill"></i></span>
-                  <span class="tc-name">Normal</span><span class="tc-desc">The standard Livinkey look: warm paper, fresh green.</span>
-                  <span class="tc-live chip chip-green" hidden>Live now</span>
-                </button>
-                <button type="button" class="theme-choice" data-theme-val="winter" role="radio" aria-checked="false">
-                  <span class="tc-swatch tc-winter"><i class="bi bi-snow2"></i></span>
-                  <span class="tc-name">Winter</span><span class="tc-desc">Falling snow, frosted buttons, snow-capped cards and drifts.</span>
-                  <span class="tc-live chip chip-green" hidden>Live now</span>
-                </button>
-                <button type="button" class="theme-choice" data-theme-val="christmas" role="radio" aria-checked="false">
-                  <span class="tc-swatch tc-xmas"><i class="bi bi-tree-fill"></i></span>
-                  <span class="tc-name">Christmas / New Year</span><span class="tc-desc">Santa hats on buttons &amp; titles, pine garland with twinkling lights, gift-ribbon cards, snow, and a date-aware greeting with New Year confetti.</span>
-                  <span class="tc-live chip chip-green" hidden>Live now</span>
-                </button>
-              </div>
-              <div class="set-row mt-3" id="thSnowRow"><div><div class="s-title">Snowfall</div><div class="s-desc">Winter and Christmas themes. Lower it if visitors use older phones. &ldquo;Off&rdquo; keeps the festive look (and lights) but stops the falling snow and sparkles.</div></div>
-                <div class="s-ctl"><select class="form-select" id="thSnow" style="max-width:260px"><option value="light">Light</option><option value="normal">Normal</option><option value="heavy">Heavy blizzard</option><option value="off">Off (no falling snow)</option></select></div></div>
+              <div class="tp-upcoming" id="thUpcoming"></div>
+              <div id="thPicker"></div>
+              <div class="set-row mt-3" id="thSnowRow"><div><div class="s-title">Effects amount</div><div class="s-desc">The falling snow, petals, sparkles, confetti and so on of any festive theme. Lower it if visitors use older phones. &ldquo;Off&rdquo; keeps the festive look and decoration but stops the moving effects.</div></div>
+                <div class="s-ctl"><select class="form-select" id="thSnow" style="max-width:260px"><option value="light">Light</option><option value="normal">Normal</option><option value="heavy">Heavy</option><option value="off">Off (decoration only)</option></select></div></div>
               <div class="set-row"><div><div class="s-title">Preview before switching</div><div class="s-desc">Open the live site in a private preview. Only your browser sees it.</div></div>
-                <div class="s-ctl d-flex flex-wrap gap-2"><a class="btn btn-outline-brand btn-sm" target="_blank" rel="noopener" href="https://livinkey.com/home.html?theme=winter"><i class="bi bi-snow2"></i> Preview winter</a><a class="btn btn-outline-brand btn-sm" target="_blank" rel="noopener" href="https://livinkey.com/home.html?theme=christmas"><i class="bi bi-tree-fill"></i> Preview Christmas</a><a class="btn btn-outline-brand btn-sm" target="_blank" rel="noopener" href="https://livinkey.com/home.html?theme=christmas&amp;xmas=newyear"><i class="bi bi-stars"></i> Preview New Year</a><a class="btn btn-outline-brand btn-sm" target="_blank" rel="noopener" href="https://livinkey.com/home.html?theme=normal"><i class="bi bi-brightness-high"></i> Preview normal</a></div></div>
+                <div class="s-ctl d-flex flex-wrap gap-2"><a class="btn btn-outline-brand btn-sm" id="thPreview" target="_blank" rel="noopener" href="https://livinkey.com/home.html?theme=winter"><i class="bi bi-eye"></i> Preview selected theme</a><a class="btn btn-outline-secondary btn-sm" target="_blank" rel="noopener" href="https://livinkey.com/home.html?theme=auto"><i class="bi bi-x-circle"></i> Clear preview</a></div></div>
               <div class="d-flex align-items-center gap-3 mt-3 pt-3" style="border-top:1px solid var(--border)"><button class="btn btn-brand" id="thSave"><i class="bi bi-check2-circle"></i> Apply to website</button><span class="small text-muted-soft" id="thInfo">Loading…</span></div>
             </div>
           </div>
@@ -151,59 +136,18 @@
               </div>
               <div id="atManual" class="mt-3">
                 <div class="s-title mb-2">App theme</div>
-                <div class="theme-choices" id="atThemes" role="radiogroup" aria-label="App theme">
-                <button type="button" class="theme-choice" data-val="normal" role="radio" aria-checked="false">
-                  <span class="tc-swatch tc-normal"><i class="bi bi-key-fill"></i></span>
-                  <span class="tc-name">Normal</span><span class="tc-desc">The standard Livinkey look.</span>
-                  <span class="tc-live chip chip-green" hidden>Live now</span>
-                </button>
-                <button type="button" class="theme-choice" data-val="winter" role="radio" aria-checked="false">
-                  <span class="tc-swatch tc-winter"><i class="bi bi-snow2"></i></span>
-                  <span class="tc-name">Winter</span><span class="tc-desc">Icy blue accents, frost edge and falling snow.</span>
-                  <span class="tc-live chip chip-green" hidden>Live now</span>
-                </button>
-                <button type="button" class="theme-choice" data-val="christmas" role="radio" aria-checked="false">
-                  <span class="tc-swatch tc-xmas"><i class="bi bi-tree-fill"></i></span>
-                  <span class="tc-name">Christmas / New Year</span><span class="tc-desc">Festive red and green, light garland and snow.</span>
-                  <span class="tc-live chip chip-green" hidden>Live now</span>
-                </button>
-                </div>
-                <div class="set-row mt-3" id="atSnowRow"><div><div class="s-title">Snowfall</div><div class="s-desc">Winter and Christmas themes. &ldquo;Off&rdquo; keeps the decoration but stops the falling snow. Phones with &ldquo;reduce motion&rdquo; turned on always get static snow.</div></div>
-                  <div class="s-ctl"><select class="form-select" id="atSnow" style="max-width:260px"><option value="light">Light</option><option value="normal">Normal</option><option value="heavy">Heavy blizzard</option><option value="off">Off (no falling snow)</option></select></div></div>
+                <div class="tp-upcoming" id="atUpcoming"></div>
+                <div id="atPicker"></div>
+                <div class="set-row mt-3" id="atSnowRow"><div><div class="s-title">Effects amount</div><div class="s-desc">Falling snow, petals, sparkles, confetti and so on. &ldquo;Off&rdquo; keeps the decoration but stops the moving effects. Phones with &ldquo;reduce motion&rdquo; turned on always get still effects.</div></div>
+                  <div class="s-ctl"><select class="form-select" id="atSnow" style="max-width:260px"><option value="light">Light</option><option value="normal">Normal</option><option value="heavy">Heavy</option><option value="off">Off (decoration only)</option></select></div></div>
               </div>
               <div class="set-row mt-2"><div><div class="s-title">Greeting <span class="text-muted-soft fw-normal">(optional)</span></div><div class="s-desc">Shown once at the top of the app when the theme changes. Leave empty to use the default greeting of the theme.</div></div>
                 <div class="s-ctl"><input class="form-control" id="atMsg" maxlength="80" placeholder="e.g. Merry Christmas from Livinkey!" style="max-width:360px"></div></div>
               <div class="alert alert-info small mt-3 mb-0" id="atEffective"></div>
             </div>
             <div class="section-card mb-3">
-              <div class="card-head"><div><h5>App icon</h5><p>The home-screen icon of the app. All icons are already inside the app, so switching is instant for everyone on the latest version. Older app versions keep the default icon.</p></div></div>
-              <div class="theme-choices" id="atIcons" role="radiogroup" aria-label="App icon">
-                <button type="button" class="theme-choice at-icon" data-val="default" role="radio" aria-checked="false">
-                  <img src="assets/img/app-icons/default.png" alt="" width="64" height="64" style="border-radius:15px;box-shadow:0 2px 8px rgba(0,0,0,.25)">
-                  <span class="tc-name">Default</span><span class="tc-desc">The normal Livinkey icon.</span>
-                  <span class="tc-live chip chip-green" hidden>Live now</span>
-                </button>
-                <button type="button" class="theme-choice at-icon" data-val="christmas" role="radio" aria-checked="false">
-                  <img src="assets/img/app-icons/christmas.png" alt="" width="64" height="64" style="border-radius:15px;box-shadow:0 2px 8px rgba(0,0,0,.25)">
-                  <span class="tc-name">Christmas</span><span class="tc-desc">Santa hat on a festive red background.</span>
-                  <span class="tc-live chip chip-green" hidden>Live now</span>
-                </button>
-                <button type="button" class="theme-choice at-icon" data-val="winter" role="radio" aria-checked="false">
-                  <img src="assets/img/app-icons/winter.png" alt="" width="64" height="64" style="border-radius:15px;box-shadow:0 2px 8px rgba(0,0,0,.25)">
-                  <span class="tc-name">Winter</span><span class="tc-desc">Snowflakes on icy blue.</span>
-                  <span class="tc-live chip chip-green" hidden>Live now</span>
-                </button>
-                <button type="button" class="theme-choice at-icon" data-val="ramadan" role="radio" aria-checked="false">
-                  <img src="assets/img/app-icons/ramadan.png" alt="" width="64" height="64" style="border-radius:15px;box-shadow:0 2px 8px rgba(0,0,0,.25)">
-                  <span class="tc-name">Ramadan</span><span class="tc-desc">Gold crescent on deep green.</span>
-                  <span class="tc-live chip chip-green" hidden>Live now</span>
-                </button>
-                <button type="button" class="theme-choice at-icon" data-val="eid" role="radio" aria-checked="false">
-                  <img src="assets/img/app-icons/eid.png" alt="" width="64" height="64" style="border-radius:15px;box-shadow:0 2px 8px rgba(0,0,0,.25)">
-                  <span class="tc-name">Eid</span><span class="tc-desc">Gold crescent and sparkles on violet.</span>
-                  <span class="tc-live chip chip-green" hidden>Live now</span>
-                </button>
-              </div>
+              <div class="card-head"><div><h5>App icon</h5><p>The home-screen icon of the app. Every festival icon is already inside the app. &ldquo;Match the theme&rdquo; shows the icon of whichever theme is on. Older app versions keep the default icon.</p></div></div>
+              <div id="atIcons"></div>
               <div class="small text-muted-soft mt-3"><i class="bi bi-info-circle me-1"></i>iPhone always shows a system pop-up (&ldquo;You have changed the icon&rdquo;) when the icon changes &ndash; this cannot be removed. On Android the icon changes when the tenant leaves the app, so they are never interrupted.</div>
               <div class="d-flex align-items-center gap-3 mt-3 pt-3" style="border-top:1px solid var(--border)"><button class="btn btn-brand" id="atSave"><i class="bi bi-check2-circle"></i> Apply to app</button><span class="small text-muted-soft" id="atInfo">Loading…</span></div>
             </div>

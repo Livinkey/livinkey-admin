@@ -298,28 +298,71 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     $('btnCaches').addEventListener('click', async () => { try { const r = await R('/tools/clear-caches', 'POST', {}); toast(r.message || 'Cleared'); } catch (e) { err(e); } });
 
-    // ================================================================== WEBSITE THEME
+    // ================================================================== THEME PICKERS (website + app)
+    // The list of themes comes from the server (backend config/festival.themes.js), so a new festival shows up here by itself.
+    const NORMAL_THEME = { id: 'normal', label: 'Normal', group: 'Standard', emoji: '🔑', swatch: ['#92C24A', '#3F6B1A'], blurb: 'The standard Livinkey look.', dates: {}, native: true };
+    let THEMES_LIST = [NORMAL_THEME];
+    const themeById = (id) => THEMES_LIST.find((t) => t.id === id) || NORMAL_THEME;
+    const GROUPS = ['All', 'India', 'Islamic', 'Global', 'Season'];
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    /** next occurrence (today or later, with a 2-day grace) from the approximate dates table, or null */
+    function nextDate(t) {
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const limit = today.getTime() - 2 * 86400000;
+        for (const y of [today.getFullYear(), today.getFullYear() + 1]) {
+            const md = t.dates && t.dates[y]; if (!md) continue;
+            const d = new Date(`${y}-${md}T00:00:00`);
+            if (d.getTime() >= limit) return d;
+        }
+        return null;
+    }
+    const dayLabel = (d) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+    const inDays = (d) => { const today = new Date(); today.setHours(0, 0, 0, 0); return Math.round((d - today) / 86400000); };
+
+    function upcomingStrip(el, onPick, verb) {
+        const list = THEMES_LIST.filter((t) => t.id !== 'normal').map((t) => ({ t, d: nextDate(t) })).filter((x) => x.d && inDays(x.d) <= 75).sort((a, b) => a.d - b.d).slice(0, 4);
+        el.innerHTML = list.length ? `<span class="fw-semibold">Coming up:</span>` + list.map(({ t, d }) => { const n = inDays(d); return `<button type="button" class="tp-up" data-id="${E(t.id)}" title="Dates are approximate (lunar festivals follow moon sighting) - confirm before use">${E(t.emoji)} ${E(t.label)} <span class="text-muted-soft fw-normal">~${dayLabel(d)}${n <= 0 ? ' · now' : ' · in ' + n + 'd'}</span></button>`; }).join('') + `<span class="tp-note">${E(verb)}</span>` : '';
+        el.onclick = (ev) => { const b = ev.target.closest('.tp-up'); if (b) onPick(b.dataset.id); };
+    }
+
+    /** grouped, searchable grid of themes. st = { pick, live, filter, q, onPick } */
+    function renderPicker(el, st) {
+        const q = st.q.trim().toLowerCase();
+        const items = THEMES_LIST.filter((t) => (st.filter === 'All' || t.group === st.filter || t.id === 'normal') && (!q || t.label.toLowerCase().includes(q) || t.id.includes(q)));
+        el.innerHTML = `<div class="tp-toolbar" role="tablist">${GROUPS.map((g) => `<button type="button" class="tp-filter ${g === st.filter ? 'on' : ''}" data-g="${g}">${g}</button>`).join('')}<input class="form-control form-control-sm tp-search" placeholder="Search festivals…" value="${E(st.q)}" aria-label="Search themes"></div>` +
+            `<div class="tp-grid" role="radiogroup" aria-label="Theme">` + items.map((t) => {
+                const d = nextDate(t), sw = t.swatch || ['#ddd', '#999'];
+                return `<button type="button" class="tp-card ${t.id === st.pick ? 'selected' : ''}" data-id="${E(t.id)}" role="radio" aria-checked="${t.id === st.pick}" title="${E(t.blurb || '')}">` +
+                    `<span class="tp-sw" style="background:linear-gradient(135deg,${E(sw[0])},${E(sw[1])})">${E(t.emoji)}</span><span class="tp-name">${E(t.label)}</span><span class="tp-sub">${d ? '~' + dayLabel(d) : '&nbsp;'}</span>` +
+                    `<span class="tc-live chip chip-green" ${t.id === st.live ? '' : 'hidden'}>Live</span></button>`;
+            }).join('') + (items.length ? '' : '<div class="text-muted-soft small p-2">No theme matches.</div>') + `</div>`;
+        el.querySelectorAll('.tp-filter').forEach((b) => b.addEventListener('click', () => { st.filter = b.dataset.g; renderPicker(el, st); }));
+        const search = el.querySelector('.tp-search');
+        search.addEventListener('input', () => { st.q = search.value; const pos = search.selectionStart; renderPicker(el, st); const n = el.querySelector('.tp-search'); n.focus(); n.setSelectionRange(pos, pos); });
+        el.querySelectorAll('.tp-card').forEach((b) => b.addEventListener('click', () => st.onPick(b.dataset.id)));
+    }
+
+    // ------------------------------------------------------------------ WEBSITE THEME
     let thLive = { theme: 'normal', snow: 'normal' }, thPick = 'normal';
+    const thSt = { pick: 'normal', live: 'normal', filter: 'All', q: '', onPick: (id) => { thPick = id; thPaint(); } };
     function thPaint() {
-        document.querySelectorAll('#thChoices .theme-choice').forEach((b) => {
-            const on = b.dataset.themeVal === thPick;
-            b.classList.toggle('selected', on); b.setAttribute('aria-checked', on ? 'true' : 'false');
-            b.querySelector('.tc-live').hidden = b.dataset.themeVal !== thLive.theme;
-        });
-        const snowy = thPick === 'winter' || thPick === 'christmas';
-        $('thSnowRow').style.opacity = snowy ? '1' : '.45';
-        $('thSnow').disabled = !snowy;
-        const dirty = thPick !== thLive.theme || $('thSnow').value !== thLive.snow;
-        $('thSave').disabled = !dirty;
+        thSt.pick = thPick; thSt.live = thLive.theme; renderPicker($('thPicker'), thSt);
+        const t = themeById(thPick), festive = thPick !== 'normal';
+        $('thSnowRow').style.opacity = festive ? '1' : '.45'; $('thSnow').disabled = !festive;
+        $('thSave').disabled = !(thPick !== thLive.theme || $('thSnow').value !== thLive.snow);
+        $('thPreview').href = `https://livinkey.com/home.html?theme=${encodeURIComponent(thPick)}`;
+        $('thPreview').innerHTML = `<i class="bi bi-eye"></i> Preview ${E(t.label)}`;
     }
     async function initTheme() {
         try {
-            const r = await R('/theme'); thLive = { theme: r.data.theme, snow: r.data.snow }; thPick = thLive.theme; $('thSnow').value = thLive.snow;
+            const r = await R('/theme'); if (r.data.theme_list) THEMES_LIST = [NORMAL_THEME, ...r.data.theme_list];
+            thLive = { theme: r.data.theme, snow: r.data.snow }; thPick = thLive.theme; $('thSnow').value = thLive.snow;
             $('thInfo').textContent = r.data.updated_at ? `Last changed ${LKUI.timeAgo(r.data.updated_at)}${r.data.updated_by ? ' by ' + r.data.updated_by : ''}` : 'Never changed – the website uses the normal theme.';
+            upcomingStrip($('thUpcoming'), (id) => { thPick = id; thPaint(); }, 'Click one to select it, then Apply.');
             thPaint();
         } catch (e) { err(e); }
     }
-    $('thChoices').addEventListener('click', (ev) => { const b = ev.target.closest('.theme-choice'); if (!b) return; thPick = b.dataset.themeVal; thPaint(); });
     $('thSnow').addEventListener('change', thPaint);
     $('thSave').addEventListener('click', async (ev) => {
         const b = ev.currentTarget; busy(b, true, 'Applying…');
@@ -330,22 +373,36 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (e) { err(e); } finally { busy(b, false); thPaint(); }
     });
 
-    // ================================================================== APP THEME + ICON
+    // ------------------------------------------------------------------ APP THEME + ICON
     let atLive = null, at = { mode: 'same', theme: 'normal', snow: 'normal', icon: 'default', message: '' }, atWebsite = { theme: 'normal', snow: 'normal' };
-    const THEME_NAME = { normal: 'Normal', winter: 'Winter', christmas: 'Christmas / New Year' };
-    const SNOW_NAME = { off: 'no snow', light: 'light snow', normal: 'normal snow', heavy: 'heavy snow' };
+    const atSt = { pick: 'normal', live: null, filter: 'All', q: '', onPick: (id) => { at.theme = id; atPaint(); } };
+    const SNOW_NAME = { off: 'no moving effects', light: 'light effects', normal: 'normal effects', heavy: 'heavy effects' };
+
+    function paintIcons() {
+        const cards = [{ id: 'default', label: 'Default', sub: 'Normal icon', img: 'default' }, { id: 'auto', label: 'Match the theme', sub: 'Follows the theme', auto: true }]
+            .concat(THEMES_LIST.filter((t) => t.id !== 'normal').map((t) => ({ id: t.id, label: t.label, sub: '', img: t.id })));
+        const liveIcon = atLive && atLive.icon;
+        $('atIcons').innerHTML = `<div class="tp-grid" role="radiogroup" aria-label="App icon">` + cards.map((c) =>
+            `<button type="button" class="tp-card ${c.id === at.icon ? 'selected' : ''}" data-id="${E(c.id)}" role="radio" aria-checked="${c.id === at.icon}">` +
+            (c.auto ? '<span class="tp-icon tp-auto"><i class="bi bi-magic"></i></span>' : `<img class="tp-icon" src="assets/img/app-icons/${E(c.img)}.png" alt="" loading="lazy" width="72" height="72">`) +
+            `<span class="tp-name">${E(c.label)}</span><span class="tp-sub">${E(c.sub)}</span><span class="tc-live chip chip-green" ${c.id === liveIcon ? '' : 'hidden'}>Live</span></button>`).join('') + '</div>';
+        $('atIcons').querySelectorAll('.tp-card').forEach((b) => b.addEventListener('click', () => { at.icon = b.dataset.id; atPaint(); }));
+    }
+
     function atPaint() {
-        const mark = (sel, val, liveVal) => document.querySelectorAll(sel + ' .theme-choice').forEach((b) => {
-            const on = b.dataset.val === val; b.classList.toggle('selected', on); b.setAttribute('aria-checked', on ? 'true' : 'false');
-            b.querySelector('.tc-live').hidden = !atLive || b.dataset.val !== liveVal;
+        document.querySelectorAll('#atModes .theme-choice').forEach((b) => {
+            const on = b.dataset.val === at.mode; b.classList.toggle('selected', on); b.setAttribute('aria-checked', on ? 'true' : 'false');
+            b.querySelector('.tc-live').hidden = !atLive || b.dataset.val !== atLive.mode;
         });
-        mark('#atModes', at.mode, atLive && atLive.mode); mark('#atThemes', at.theme, atLive && atLive.mode === 'manual' ? atLive.theme : null); mark('#atIcons', at.icon, atLive && atLive.icon);
         const manual = at.mode === 'manual';
         $('atManual').style.display = manual ? '' : 'none';
-        const theme = manual ? at.theme : atWebsite.theme, snow = manual ? at.snow : atWebsite.snow;
-        const snowy = theme === 'winter' || theme === 'christmas';
-        $('atSnowRow').style.opacity = snowy ? '1' : '.45'; $('atSnow').disabled = !snowy;
-        $('atEffective').innerHTML = `The app will show the <b>${E(THEME_NAME[theme] || theme)}</b> theme${snowy ? ` with ${E(SNOW_NAME[snow] || snow)}` : ''} and the <b>${E(at.icon)}</b> icon${manual ? '' : ' (theme follows the website)'}.`;
+        if (manual) { atSt.pick = at.theme; atSt.live = atLive && atLive.mode === 'manual' ? atLive.theme : null; renderPicker($('atPicker'), atSt); }
+        paintIcons();
+        const theme = manual ? at.theme : atWebsite.theme, snow = manual ? $('atSnow').value : atWebsite.snow;
+        const festive = theme !== 'normal';
+        $('atSnowRow').style.opacity = festive ? '1' : '.45'; $('atSnow').disabled = !festive;
+        const iconName = at.icon === 'auto' ? (festive ? themeById(theme).label + ' (matches the theme)' : 'default') : (at.icon === 'default' ? 'default' : themeById(at.icon).label);
+        $('atEffective').innerHTML = `The app will show the <b>${E(themeById(theme).label)}</b> theme${festive ? ` with ${E(SNOW_NAME[snow] || snow)}` : ''} and the <b>${E(iconName)}</b> icon${manual ? '' : ' (theme follows the website)'}.`;
         const dirty = !atLive || at.mode !== atLive.mode || at.icon !== atLive.icon || ($('atMsg').value.trim() !== (atLive.message || '')) || (manual && (at.theme !== atLive.theme || $('atSnow').value !== atLive.snow));
         $('atSave').disabled = !dirty;
     }
@@ -356,14 +413,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     async function initAppTheme() {
         try {
-            const r = await R('/app-theme'); atApply(r.data);
+            const r = await R('/app-theme'); if (r.data.theme_list) THEMES_LIST = [NORMAL_THEME, ...r.data.theme_list];
+            atApply(r.data);
             $('atInfo').textContent = r.data.updated_at ? `Last changed ${LKUI.timeAgo(r.data.updated_at)}${r.data.updated_by ? ' by ' + r.data.updated_by : ''}` : 'Never changed – the app uses the normal theme and icon.';
+            upcomingStrip($('atUpcoming'), (id) => { at.mode = 'manual'; at.theme = id; atPaint(); }, 'Click one to choose it manually for the app.');
             atPaint();
         } catch (e) { err(e); }
     }
-    const atClick = (id, key) => $(id).addEventListener('click', (ev) => { const b = ev.target.closest('.theme-choice'); if (!b) return; at[key] = b.dataset.val; atPaint(); });
-    atClick('atModes', 'mode'); atClick('atThemes', 'theme'); atClick('atIcons', 'icon');
-    $('atSnow').addEventListener('change', () => { at.snow = $('atSnow').value; atPaint(); });
+    $('atModes').addEventListener('click', (ev) => { const b = ev.target.closest('.theme-choice'); if (!b) return; at.mode = b.dataset.val; atPaint(); });
+    $('atSnow').addEventListener('change', atPaint);
     $('atMsg').addEventListener('input', atPaint);
     $('atSave').addEventListener('click', async (ev) => {
         const b = ev.currentTarget; busy(b, true, 'Applying…');
