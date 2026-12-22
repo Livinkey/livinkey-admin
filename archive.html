@@ -27,7 +27,7 @@
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <div>
       <h4 class="mb-0">Tenant Archive</h4>
-      <p class="text-muted-soft small mb-0">Tenants removed from the active list without a checkout. Restore them or delete them permanently.</p>
+      <p class="text-muted-soft small mb-0">Tenant and guest accounts removed from the active lists (tenant checkouts are kept in Checkouts). Restore them or delete them permanently.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
       <button class="btn btn-outline-brand btn-sm" id="btnRestoreSelected" disabled>
@@ -40,18 +40,34 @@
   </div>
 
   <div class="row g-3 mb-3 align-items-stretch" id="archiveStats">
-    <div class="col-6 col-md-4">
-      <div class="stat-card" style="cursor:default;"><div><div class="stat-value" id="statArchived">—</div><div class="stat-label">Archived tenants</div></div></div>
-    </div>
-    <div class="col-12 col-md-8" id="checkoutsHint" style="display:none;">
-      <div class="stat-card" style="cursor:default;">
-        <span class="stat-icon stat-icon-blue"><i class="bi bi-box-arrow-right"></i></span>
-        <div>
-          <div class="fw-semibold">Looking for tenants who checked out?</div>
-          <div class="small text-muted-soft">Requests, approvals, leaving dates and security-deposit returns now live in <a href="checkouts.html">Checkouts</a>.</div>
-        </div>
+    <div class="col-12 col-sm-4">
+      <div class="stat-card h-100 w-100" style="cursor:default;">
+        <span class="stat-icon stat-icon-amber"><i class="bi bi-archive"></i></span>
+        <div><div class="stat-value" id="statArchived">—</div><div class="stat-label">Archived accounts</div><div class="small text-muted-soft" id="statArchivedSub"></div></div>
       </div>
     </div>
+    <div class="col-12 col-sm-4">
+      <div class="stat-card h-100 w-100" style="cursor:default;">
+        <span class="stat-icon stat-icon-green"><i class="bi bi-person-badge"></i></span>
+        <div><div class="stat-value" id="statTenants">—</div><div class="stat-label">Archived tenants</div><div class="small text-muted-soft" id="statTenantsSub"></div></div>
+      </div>
+    </div>
+    <div class="col-12 col-sm-4">
+      <div class="stat-card h-100 w-100" style="cursor:default;">
+        <span class="stat-icon stat-icon-blue"><i class="bi bi-person"></i></span>
+        <div><div class="stat-value" id="statGuests">—</div><div class="stat-label">Archived guests</div><div class="small text-muted-soft" id="statGuestsSub"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="small text-muted-soft mb-3" id="checkoutsHint" style="display:none;">
+    <i class="bi bi-box-arrow-right me-1"></i>Looking for tenants who checked out? Requests, leaving dates and deposit returns are in <a href="checkouts.html">Checkouts</a>.
+  </div>
+
+  <div class="d-flex flex-wrap gap-2 mb-3" id="archiveTabs" role="tablist" aria-label="Account type">
+    <button type="button" class="pg-pill active" data-role=""><i class="bi bi-collection"></i> All <b data-count="">0</b></button>
+    <button type="button" class="pg-pill" data-role="tenant"><i class="bi bi-person-badge"></i> Tenants <b data-count="tenant">0</b></button>
+    <button type="button" class="pg-pill" data-role="guest"><i class="bi bi-person"></i> Guests <b data-count="guest">0</b></button>
   </div>
 
   <div class="card border-0 shadow-sm mb-3">
@@ -107,9 +123,9 @@
         <thead>
           <tr>
             <th style="width:36px"><input type="checkbox" id="selectAll" title="Select all"></th>
-            <th>Tenant</th>
-            <th>PG / Room</th>
-            <th>Arrival</th>
+            <th>Person</th>
+            <th id="thStay">PG / Room</th>
+            <th id="thDate">Arrived / Joined</th>
             <th>Archived on</th>
             <th>Reason</th>
             <th class="text-end">Actions</th>

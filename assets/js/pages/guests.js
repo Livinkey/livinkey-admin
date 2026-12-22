@@ -313,15 +313,15 @@ Enjoy your stay!
             showToast("Guest not found. Please refresh the page.", "danger");
             return;
         }
-        document.getElementById("confirmTitle").textContent = `Delete ${g.full_name || 'Guest'}?`;
-        document.getElementById("confirmBody").textContent = "This will permanently remove this guest's record from the system.";
+        document.getElementById("confirmTitle").textContent = `Archive ${g.full_name || 'Guest'}?`;
+        document.getElementById("confirmBody").textContent = "The guest moves to Tenant Archive (Guests), where the account can be restored or permanently deleted.";
         document.getElementById("confirmActionBtn").onclick = async function() {
             const btn = this;
-            LOADER.show(btn, 'Deleting...');
+            LOADER.show(btn, 'Archiving...');
             try {
                 const res = await API.guests.admin.delete(guestId);
                 if (res.success) {
-                    showToast(res.message || `${g.full_name || 'Guest'} was deleted.`, "success");
+                    showToast(`${g.full_name || 'Guest'} was moved to the Archive.`, "success");
                     confirmModal.hide();
                     await loadGuests();
                 } else {

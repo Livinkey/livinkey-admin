@@ -100,6 +100,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     docsById[d.id] = d;
                 });
                 renderGrid();
+                watchScans();
             } else {
                 showToast(res.message || "Failed to load documents", "danger");
             }
@@ -146,13 +147,16 @@ document.addEventListener("DOMContentLoaded", () => {
             { key: "pending", label: "Needs review", icon: "bi-hourglass-split" },
             { key: "approved", label: "Approved", icon: "bi-check-circle" }
         ];
+        c.dates = allDocs.filter(needsDates).length;
+        if (c.dates || currentReview === "dates") opts.push({ key: "dates", label: "e-FRRO dates needed", icon: "bi-calendar-x" });
         el.innerHTML = opts.map(o => `<button type="button" class="pg-pill ${currentReview === o.key ? "active" : ""}" data-review="${o.key}"><i class="bi ${o.icon}"></i> ${o.label} <b>${c[o.key]}</b>${o.key === "pending" && c.fresh ? ` <span class="chip chip-red" style="padding:0 .4rem">${c.fresh} new</span>` : ""}</button>`).join("");
         el.querySelectorAll("[data-review]").forEach(b => b.addEventListener("click", () => { currentReview = b.dataset.review; selectedDocs.clear(); updateBulkActions(); renderGrid(); }));
     }
 
     function getFilteredDocs() {
         let docs = allDocs.filter(d => d.review_status !== "rejected");
-        if (currentReview !== "all") docs = docs.filter(d => (d.review_status || "approved") === currentReview);
+        if (currentReview === "dates") docs = docs.filter(needsDates);
+        else if (currentReview !== "all") docs = docs.filter(d => (d.review_status || "approved") === currentReview);
         if (currentFilter === "all") {
             // keep all types
         } else if (currentFilter === "vehicle_all") {
@@ -311,6 +315,7 @@ document.addEventListener("DOMContentLoaded", () => {
                             <span class="chip ${(REVIEW[d.review_status] || REVIEW.approved).cls}"><i class="bi ${(REVIEW[d.review_status] || REVIEW.approved).icon}"></i> ${(REVIEW[d.review_status] || REVIEW.approved).label}</span>
                         </div>
                         <div class="small text-muted-soft mt-1" title="${lkEsc(LKUI.fmtDateTime(d.created_at))}"><i class="bi bi-cloud-upload me-1"></i>Uploaded ${lkEsc(LKUI.timeAgo(d.created_at))}${d.uploaded_by_type === 'admin' ? ' by admin' : ''}</div>
+                        ${efrroLine(d)}
                         ${d.review_status === 'rejected' && d.review_note ? `<div class="small text-danger mt-1"><i class="bi bi-chat-left-text me-1"></i>${lkEsc(d.review_note)}</div>` : ''}
                         ${canReview && d.review_status === 'pending' ? `<div class="d-flex gap-1 mt-2" onclick="event.stopPropagation()">
                             <button class="btn btn-brand btn-sm flex-grow-1" onclick="reviewDoc('${d.id}','approve')"><i class="bi bi-check2"></i> Approve</button>
@@ -588,13 +593,156 @@ document.addEventListener("DOMContentLoaded", () => {
             <div><span class="chip ${st.cls}"><i class="bi ${st.icon}"></i> ${st.label}</span>
               <span class="small text-muted-soft ms-2">Uploaded ${lkEsc(LKUI.timeAgo(doc.created_at))}${doc.reviewed_at ? ` · reviewed ${lkEsc(LKUI.timeAgo(doc.reviewed_at))}${doc.reviewed_by_name ? ' by ' + lkEsc(doc.reviewed_by_name) : ''}` : ''}</span></div>
             ${canReview && doc.review_status === 'pending' ? `<div class="d-flex gap-2"><button class="btn btn-brand btn-sm" id="pvApprove"><i class="bi bi-check2"></i> Approve</button><button class="btn btn-soft-danger btn-sm" id="pvReject"><i class="bi bi-x-lg"></i> Reject</button></div>` : ''}</div>
-            ${doc.review_note ? `<div class="small mt-2"><b>Note to tenant:</b> ${lkEsc(doc.review_note)}</div>` : ''}`;
+            ${doc.review_note ? `<div class="small mt-2"><b>Note to tenant:</b> ${lkEsc(doc.review_note)}</div>` : ''}
+            ${efrroLine(doc, true)}`;
         if (body) body.appendChild(panel);
+        panel.querySelectorAll("[data-efrro]").forEach(btn => btn.addEventListener("click", () => previewModal.hide()));
         const a = panel.querySelector("#pvApprove"), r = panel.querySelector("#pvReject");
         if (a) a.onclick = async () => { await window.reviewDoc(doc.id, "approve"); previewModal.hide(); };
         if (r) r.onclick = async () => { if (await window.reviewDoc(doc.id, "reject")) previewModal.hide(); };
         previewModal.show();
     }
+
+    // ============================================
+    // e-FRRO VALIDITY (read automatically on approval; typed by an admin only when that fails)
+    // ============================================
+    const isApprovedEfrro = (d) => d.document_type === "efrro" && d.review_status === "approved";
+    function needsDates(d) { return isApprovedEfrro(d) && d.efrro_scan_status === "needs_review"; }
+    const dayLabel = (s) => s ? new Date(`${s}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+
+    function efrroLine(d, detailed = false) {
+        if (!isApprovedEfrro(d)) return "";
+        const button = (action, icon, text) => canReview ? `<button type="button" class="btn btn-outline-brand btn-sm" data-efrro="${action}" data-id="${d.id}"><i class="bi ${icon} me-1"></i>${text}</button>` : "";
+        let chip = "", note = "", actions = "";
+        const s = d.efrro_scan_status;
+        if (s === "processing") {
+            chip = '<span class="chip chip-amber"><span class="spinner-border spinner-border-sm me-1" style="width:.7rem;height:.7rem;border-width:.12em"></span>Reading dates…</span>';
+        } else if (s === "applied" || s === "manual") {
+            const t = new Date();
+            const today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+            const expired = d.efrro_detected_till < today;
+            chip = `<span class="chip ${expired ? "chip-red" : "chip-green"}"><i class="bi bi-calendar-check"></i> ${expired ? "Expired" : "Valid till"} ${dayLabel(d.efrro_detected_till)}</span>`;
+            note = `${dayLabel(d.efrro_detected_from)} → ${dayLabel(d.efrro_detected_till)} · ${s === "applied" ? "read automatically" : "entered by admin"}`;
+            if (detailed) actions = button("enter", "bi-pencil", "Correct dates");
+        } else if (s === "needs_review") {
+            chip = '<span class="chip chip-amber"><i class="bi bi-calendar-x"></i> Dates needed</span>';
+            note = d.efrro_scan_note || "The dates could not be read.";
+            actions = button("enter", "bi-pencil-square", "Enter dates") + (detailed ? button("rescan", "bi-arrow-repeat", "Try reading again") : "");
+        } else {
+            actions = button("rescan", "bi-magic", "Read dates") + (detailed ? button("enter", "bi-pencil", "Enter dates") : "");
+        }
+        return `<div class="${detailed ? "mt-2" : "mt-1"}" onclick="event.stopPropagation()">
+            ${chip}
+            ${note && (detailed || s === "needs_review") ? `<div class="small text-muted-soft mt-1">${lkEsc(note)}</div>` : ""}
+            ${actions ? `<div class="d-flex flex-wrap gap-1 mt-1">${actions}</div>` : ""}</div>`;
+    }
+
+    function applyScan(id, scan) {
+        const d = docsById[id];
+        if (!d || !scan) return;
+        d.efrro_scan_status = scan.status;
+        if (scan.from !== undefined) d.efrro_detected_from = scan.from;
+        if (scan.till !== undefined) d.efrro_detected_till = scan.till;
+        if (scan.note !== undefined) d.efrro_scan_note = scan.note;
+    }
+
+    // While a document is still being read in the background, refresh just those fields.
+    let scanTimer = null;
+    function watchScans(tries = 60) {
+        clearTimeout(scanTimer);
+        if (tries <= 0 || !allDocs.some(d => d.efrro_scan_status === "processing")) return;
+        scanTimer = setTimeout(async () => {
+            try {
+                const params = { tenant_status: currentStatusFilter };
+                if (currentPgFilter !== "all") params.pg_id = currentPgFilter;
+                const res = await API.documents.admin.getAll(params);
+                let changed = false;
+                (res.data || []).forEach(n => {
+                    const d = docsById[n.id];
+                    if (!d || d.efrro_scan_status === n.efrro_scan_status) return;
+                    Object.assign(d, { efrro_scan_status: n.efrro_scan_status, efrro_detected_from: n.efrro_detected_from, efrro_detected_till: n.efrro_detected_till, efrro_scan_note: n.efrro_scan_note });
+                    changed = true;
+                });
+                if (changed) renderGrid();
+            } catch (_) { /* try again on the next tick */ }
+            watchScans(tries - 1);
+        }, 5000);
+    }
+
+    let efrroModalEl = null;
+    function openEfrroDates(id) {
+        const d = docsById[id];
+        if (!d) return;
+        if (!efrroModalEl) {
+            efrroModalEl = document.createElement("div");
+            efrroModalEl.className = "modal fade";
+            efrroModalEl.tabIndex = -1;
+            efrroModalEl.innerHTML = `<div class="modal-dialog modal-dialog-centered"><form class="modal-content" novalidate>
+                <div class="modal-header"><h5 class="modal-title">e-FRRO validity</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                <div class="modal-body">
+                    <div class="fw-semibold" id="efrroWho"></div>
+                    <div class="small text-muted-soft mb-3" id="efrroWhy"></div>
+                    <div class="row g-2">
+                        <div class="col-6"><label class="form-label small" for="efrroFrom">Valid from</label><input type="date" class="form-control" id="efrroFrom" required></div>
+                        <div class="col-6"><label class="form-label small" for="efrroTill">Valid till</label><input type="date" class="form-control" id="efrroTill" required></div>
+                    </div>
+                    <button type="button" class="btn btn-link btn-sm px-0 mt-2" id="efrroOpenDoc"><i class="bi bi-box-arrow-up-right me-1"></i>Open the document</button>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-outline-brand" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-brand">Save dates</button></div>
+            </form></div>`;
+            document.body.appendChild(efrroModalEl);
+            efrroModalEl.querySelector("#efrroOpenDoc").addEventListener("click", () => window.openAuthorizedUrl(`/documents/admin/${encodeURIComponent(efrroModalEl.dataset.id)}/view`));
+            efrroModalEl.querySelector("form").addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const docId = efrroModalEl.dataset.id;
+                const from = efrroModalEl.querySelector("#efrroFrom").value;
+                const till = efrroModalEl.querySelector("#efrroTill").value;
+                if (!from || !till) { showToast("Enter both dates.", "warning"); return; }
+                if (till <= from) { showToast("The TILL date must be after the FROM date.", "warning"); return; }
+                const btn = e.submitter || efrroModalEl.querySelector('[type="submit"]');
+                LOADER.show(btn, "Saving...");
+                try {
+                    const res = await API.documents.admin.setEfrroDates(docId, from, till);
+                    applyScan(docId, res.data);
+                    showToast(res.message, "success");
+                    bootstrap.Modal.getOrCreateInstance(efrroModalEl).hide();
+                    renderGrid();
+                } catch (err) { showToast(err.message || "Could not save the dates.", "danger"); }
+                LOADER.hide(btn);
+            });
+        }
+        efrroModalEl.dataset.id = id;
+        efrroModalEl.querySelector("#efrroWho").textContent = d.tenant_name || "Tenant";
+        efrroModalEl.querySelector("#efrroWhy").textContent = d.efrro_scan_status === "needs_review"
+            ? `${d.efrro_scan_note || "The dates could not be read."} Check the document and enter them.`
+            : "Enter the dates exactly as printed on the document.";
+        efrroModalEl.querySelector("#efrroFrom").value = d.efrro_detected_from || "";
+        efrroModalEl.querySelector("#efrroTill").value = d.efrro_detected_till || "";
+        bootstrap.Modal.getOrCreateInstance(efrroModalEl).show();
+    }
+
+    async function rescanEfrro(id, btn) {
+        LOADER.show(btn, "Reading...");
+        try {
+            const res = await API.documents.admin.rescanEfrro(id);
+            applyScan(id, res.data);
+            showToast(res.message, res.data.status === "needs_review" ? "warning" : "success");
+            renderGrid();
+            watchScans();
+            if (res.data.status === "needs_review") setTimeout(() => openEfrroDates(id), 350);
+        } catch (e) {
+            LOADER.hide(btn);
+            showToast(e.message || "Could not read the document.", "danger");
+        }
+    }
+
+    document.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-efrro]");
+        if (!btn) return;
+        e.preventDefault();
+        if (btn.dataset.efrro === "rescan") rescanEfrro(btn.dataset.id, btn);
+        else setTimeout(() => openEfrroDates(btn.dataset.id), 350); // lets an open preview close first
+    }, true);
 
     // ============================================
     // REVIEW (approve / reject)
@@ -606,13 +754,19 @@ document.addEventListener("DOMContentLoaded", () => {
     window.reviewDoc = async function (id, action) {
         let note = null;
         if (action === "reject") { note = await askReason(1); if (!note) return false; }
+        const d0 = docsById[id];
+        if (action === "approve" && d0 && d0.document_type === "efrro") showToast("Approving and reading the e-FRRO dates…", "info");
         try {
             const res = await API.documents.admin.review(id, action, note);
             if (res.data && res.data.removed) { allDocs = allDocs.filter(x => String(x.id) !== String(id)); delete docsById[id]; selectedDocs.delete(Number(id)); selectedDocs.delete(String(id)); }
             const d = docsById[id];
             if (d) { d.review_status = res.data.review_status; d.review_note = res.data.review_note; d.reviewed_at = new Date().toISOString(); d.admin_seen_at = d.admin_seen_at || d.reviewed_at; }
-            showToast(res.message, "success");
+            const scan = res.data && res.data.efrro;
+            applyScan(id, scan);
+            showToast(res.message, scan && scan.status === "needs_review" ? "warning" : "success");
             renderGrid();
+            if (scan && scan.status === "processing") watchScans();
+            if (scan && scan.status === "needs_review") setTimeout(() => openEfrroDates(id), 450);
             return true;
         } catch (e) { showToast(e.message || "Could not update the document", "danger"); return false; }
     };

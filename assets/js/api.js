@@ -974,7 +974,9 @@ const API = {
             review: (id, action, note) => apiRequest(`/documents/admin/${id}/review`, 'POST', { action, note }),
             reviewBulk: (ids, action, note) => apiRequest('/documents/admin/review/bulk', 'POST', { ids, action, note }),
             reviewSummary: (pgId) => apiRequest('/documents/admin/review-summary' + lkQS({ pg_id: pgId }), 'GET'),
-            markSeen: (ids) => apiRequest('/documents/admin/mark-seen', 'POST', { ids })
+            markSeen: (ids) => apiRequest('/documents/admin/mark-seen', 'POST', { ids }),
+            setEfrroDates: (id, from, till) => apiRequest(`/documents/admin/${id}/efrro-dates`, 'PUT', { from, till }),
+            rescanEfrro: (id) => apiRequest(`/documents/admin/${id}/efrro-rescan`, 'POST', {})
         }
     },
 

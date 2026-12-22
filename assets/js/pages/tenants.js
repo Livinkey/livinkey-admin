@@ -1597,6 +1597,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         <label class="form-label">e-FRRO till</label>
                         <input type="date" class="form-control tenant-efrro-till">
                     </div>
+                    <div class="col-12 tenant-international-only tenant-efrro-source d-none"></div>
                     <div class="col-12 tenant-residency-hint"><div class="form-text"><i class="bi bi-info-circle me-1"></i>Choose a residency above to see the ID fields that apply.</div></div>
                     <div class="col-12">
                         <div class="doc-upload-container autofill-box">
@@ -1874,6 +1875,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     period_of_stay: data.period_of_stay,
                     number_of_tenants: entriesData.length
                 };
+                if (document.querySelector('.tenant-efrro-from[data-locked]')) payload.efrro_locked = '1';
 
                 // Payments are NOT part of a profile edit. Only when the admin ticked
                 // "Also record a new rent payment now" is ONE new payment sent along (atomically).
@@ -2157,6 +2159,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         if (efrroTillInput) efrroTillInput.value = toDateInputValue(t.efrro_till);
                     }
                 }
+                showEfrroSource(entry, t.efrro_source);
             }
 
             tenantModal.show();
@@ -2164,6 +2167,33 @@ document.addEventListener("DOMContentLoaded", () => {
             showToast("Error loading tenant: " + error.message, "danger");
         }
     };
+
+    // Dates read from the approved e-FRRO are locked; they open for typing only when reading failed,
+    // or when the admin deliberately chooses to correct them.
+    function showEfrroSource(entry, source) {
+        const box = entry.querySelector('.tenant-efrro-source');
+        const inputs = [entry.querySelector('.tenant-efrro-from'), entry.querySelector('.tenant-efrro-till')];
+        if (!box || inputs.some(i => !i)) return;
+        const lock = (on) => inputs.forEach(i => { i.readOnly = on; if (on) i.dataset.locked = '1'; else delete i.dataset.locked; });
+        lock(!!source?.automatic);
+        let html = '';
+        if (source?.automatic) {
+            html = `<div class="alert alert-success d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 mb-0 small">
+                <span><i class="bi bi-magic me-1"></i>e-FRRO dates were read automatically from the approved document.</span>
+                <button type="button" class="btn btn-outline-brand btn-sm tenant-efrro-unlock">Correct manually</button></div>`;
+        } else if (source?.status === 'needs_review') {
+            html = `<div class="alert alert-warning py-2 mb-0 small"><i class="bi bi-exclamation-triangle me-1"></i>The dates could not be read from the approved e-FRRO. ${lkEsc(source.note || '')} Please enter them here.</div>`;
+        } else if (source?.status === 'processing') {
+            html = '<div class="alert alert-info py-2 mb-0 small"><i class="bi bi-hourglass-split me-1"></i>The approved e-FRRO is still being read.</div>';
+        }
+        box.innerHTML = html;
+        box.classList.toggle('d-none', !html);
+        box.querySelector('.tenant-efrro-unlock')?.addEventListener('click', () => {
+            lock(false);
+            box.classList.add('d-none');
+            inputs[0].focus();
+        });
+    }
 
     // ============================================
     // CHECK OUT / ARCHIVE TENANT (soft — history preserved)
