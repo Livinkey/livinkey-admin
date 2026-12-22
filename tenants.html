@@ -469,6 +469,23 @@
   </div>
 </div>
 
+<!-- Rent payments (record / correct / void). Editing a tenant never changes payments. -->
+<div class="modal fade" id="tenantPaymentsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title mb-0" id="tpTitle">Rent payments</h5>
+          <div class="small text-muted-soft" id="tpSub"></div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="tpBody"><div class="text-center py-5 text-muted-soft">Loading…</div></div>
+      <div class="modal-footer" id="tpFooter"><button class="btn btn-outline-brand" data-bs-dismiss="modal">Close</button></div>
+    </div>
+  </div>
+</div>
+
 <!-- Block tenant -->
 <div class="modal fade" id="blockTenantModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
@@ -519,6 +536,7 @@
 <script src="assets/js/auth.js"></script>
 <script src="assets/js/layout.js"></script>
 <script src="assets/js/doc-extract.js"></script>
+<script src="assets/js/pages/tenant-payments.js"></script>
 <script src="assets/js/pages/tenants.js"></script>
 </body>
 </html>

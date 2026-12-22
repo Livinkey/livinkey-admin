@@ -553,6 +553,14 @@ const API = {
         getById: (id) => 
             apiRequest(`/tenants/${id}`, 'GET'),
         getFull: (id) => apiRequest(`/tenants/${id}/full`, 'GET'),
+        // Rent payments: the ONLY way money is recorded / corrected / voided for a tenant.
+        // (Editing a tenant never touches payments.)
+        rentPayments: {
+            list: (id) => apiRequest(`/tenants/${id}/rent-payments`, 'GET'),
+            record: (id, data) => apiRequest(`/tenants/${id}/rent-payments`, 'POST', data),
+            correct: (id, paymentId, data) => apiRequest(`/tenants/${id}/rent-payments/${paymentId}`, 'PUT', data),
+            void: (id, paymentId, reason) => apiRequest(`/tenants/${id}/rent-payments/${paymentId}`, 'DELETE', { reason })
+        },
         block: (id, reason) => apiRequest(`/tenants/${id}/block`, 'POST', { reason }),
         unblock: (id) => apiRequest(`/tenants/${id}/unblock`, 'POST', {}),
         resetPassword: (id) => apiRequest(`/tenants/${id}/reset-password`, 'POST', {}),

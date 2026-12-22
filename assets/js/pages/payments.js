@@ -466,6 +466,7 @@ document.addEventListener("DOMContentLoaded", () => {
             else { colorClass = 'status-pending'; displayStatus = 'Pending'; }
         } else if (type === 'cash') {
             if (status === 'verified') { colorClass = 'status-success'; displayStatus = 'Verified'; }
+            else if (status === 'cancelled') { colorClass = 'status-failed'; displayStatus = 'Voided'; }
             else { colorClass = 'status-pending'; displayStatus = 'Pending'; }
         } else {
             if (status === 'success' || status === 'paid') { colorClass = 'status-success'; displayStatus = 'Success'; }

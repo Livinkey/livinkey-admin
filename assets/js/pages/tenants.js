@@ -1058,6 +1058,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 canViewTenants ? { icon: 'bi-eye', label: 'View', tone: 'view', primary: true, attrs: `onclick="viewTenant('${X(t.id)}')"` } : null,
                 { icon: 'bi-receipt', label: 'Bills', tone: 'doc', primary: true, href: `bills.html?q=${encodeURIComponent(t.full_name || '')}` },
                 canEditTenants ? { icon: 'bi-pencil', label: 'Edit', tone: 'edit', primary: true, attrs: `onclick="editTenant('${X(t.id)}')"` } : null,
+                canViewTenants ? { icon: 'bi-cash-coin', label: 'Rent payments', tone: 'doc', attrs: `onclick="openTenantPayments('${X(t.id)}')"` } : null,
                 Permissions.canView('receipts') ? { icon: 'bi-receipt-cutoff', label: 'Create receipt', tone: 'doc', href: `receipts.html?tenant=${encodeURIComponent(t.id)}` } : null,
                 t.agreement_status === 'accepted' ? { icon: 'bi-file-earmark-pdf', label: 'Agreement PDF', tone: 'doc', attrs: `onclick="downloadTenantAgreement('${X(t.id)}')"` } : null,
                 window.LK_IS_SUPER_ADMIN ? { icon: 'bi-key', label: 'Reset password', tone: 'sec', attrs: `onclick="resetTenantPassword('${X(t.id)}')"` } : null,
@@ -1453,6 +1454,15 @@ document.addEventListener("DOMContentLoaded", () => {
         generateTenantEntries(numTenants);
     });
 
+    // "Rent was collected at move-in" toggles the paid-from / paid-till fields (add mode only).
+    document.getElementById("tenantEntriesContainer")?.addEventListener("change", function (ev) {
+        const box = ev.target.closest && ev.target.closest(".tenant-rent-collected");
+        if (!box) return;
+        const entry = box.closest(".tenant-entry");
+        entry.querySelector(".tenant-paid-fields")?.classList.toggle("d-none", !box.checked);
+        entry.querySelector(".tenant-paid-off")?.classList.toggle("d-none", box.checked);
+    });
+
     function generateTenantEntries(num) {
         const container = document.getElementById("tenantEntriesContainer");
         container.innerHTML = "";
@@ -1547,14 +1557,24 @@ document.addEventListener("DOMContentLoaded", () => {
                         <label class="form-label">Arrival date</label>
                         <input type="date" class="form-control tenant-arrival-date">
                     </div>
-                    <div class="col-md-4">
-                        <label class="form-label">Paid from</label>
-                        <input type="date" class="form-control tenant-paid-from">
+                    <div class="col-md-8 tenant-pay-add">
+                        <div class="form-check mb-2">
+                            <input class="form-check-input tenant-rent-collected" type="checkbox" id="rentCollected${i}" checked>
+                            <label class="form-check-label" for="rentCollected${i}">Rent was collected at move-in <span class="text-muted-soft">(records one rent payment)</span></label>
+                        </div>
+                        <div class="row g-3 tenant-paid-fields">
+                            <div class="col-6">
+                                <label class="form-label">Paid from</label>
+                                <input type="date" class="form-control tenant-paid-from">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">Paid till</label>
+                                <input type="date" class="form-control tenant-paid-till">
+                            </div>
+                        </div>
+                        <div class="form-text tenant-paid-off d-none"><i class="bi bi-info-circle me-1"></i>No payment will be recorded. You can record the rent later from <strong>Rent payments</strong>.</div>
                     </div>
-                    <div class="col-md-4">
-                        <label class="form-label">Paid till</label>
-                        <input type="date" class="form-control tenant-paid-till">
-                    </div>
+                    <div class="col-12 tenant-pay-edit d-none"><div class="section-card py-2 px-3 tenant-pay-panel"></div></div>
 
                     <div class="col-12"><div class="fs-sub"><i class="bi bi-person-vcard"></i>Identity &amp; compliance</div></div>
                     <div class="col-md-4 tenant-national-only">
@@ -1741,8 +1761,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 const securityFee = parseFloat(entry.querySelector('.tenant-security-fee').value) || 0;
                 const paymentDate = parseInt(entry.querySelector('.tenant-payment-date').value) || 1;
                 const arrivalDate = entry.querySelector('.tenant-arrival-date').value;
-                const paidFrom = entry.querySelector('.tenant-paid-from').value;
-                const paidTill = entry.querySelector('.tenant-paid-till').value;
+                const rentCollected = entry.querySelector('.tenant-rent-collected') ? entry.querySelector('.tenant-rent-collected').checked : true;
+                const paidFrom = rentCollected ? entry.querySelector('.tenant-paid-from').value : '';
+                const paidTill = rentCollected ? entry.querySelector('.tenant-paid-till').value : '';
                 const aadhaarId = entry.querySelector('.tenant-aadhaar')?.value || '';
                 const fatherAadhaarId = entry.querySelector('.tenant-parent-aadhaar')?.value || '';
                 const cFormNumber = entry.querySelector('.tenant-cform')?.value || '';
@@ -1781,6 +1802,19 @@ document.addEventListener("DOMContentLoaded", () => {
                     showToast(`Please enter valid rent for Tenant #${idx + 1}.`, "warning");
                     return;
                 }
+                // Move-in rent is only validated when creating (editing never touches payments).
+                if (!editMode && rentCollected) {
+                    if (!paidFrom || !paidTill) {
+                        valid = false;
+                        showToast(`Enter Paid from and Paid till for Tenant #${idx + 1}, or untick "Rent was collected at move-in".`, "warning");
+                        return;
+                    }
+                    if (paidTill < paidFrom) {
+                        valid = false;
+                        showToast(`Paid till must be on or after Paid from for Tenant #${idx + 1}.`, "warning");
+                        return;
+                    }
+                }
 
                 entriesData.push({
                     full_name: name,
@@ -1800,6 +1834,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     rent: rent,
                     security_fee: securityFee,
                     payment_date: paymentDate,
+                    rent_collected: rentCollected,
                     paid_from: paidFrom || null,
                     paid_till: paidTill || null,
                     arrival_date: arrivalDate,
@@ -1835,14 +1870,37 @@ document.addEventListener("DOMContentLoaded", () => {
                     rent: data.rent,
                     security_fee: data.security_fee,
                     payment_date: data.payment_date,
-                    paid_from: data.paid_from,
-                    paid_till: data.paid_till,
                     arrival_date: data.arrival_date,
                     period_of_stay: data.period_of_stay,
                     number_of_tenants: entriesData.length
                 };
 
-                const res = await API.tenants.update(tenantId, payload);
+                // Payments are NOT part of a profile edit. Only when the admin ticked
+                // "Also record a new rent payment now" is ONE new payment sent along (atomically).
+                let newPayment = null;
+                try {
+                    newPayment = window.TenantPayments ? TenantPayments.collectNewPayment(document.querySelector('.tenant-pay-panel')) : null;
+                } catch (payErr) {
+                    showToast(payErr.message, "warning");
+                    LOADER.hide(btn);
+                    return;
+                }
+                if (newPayment) payload.new_payment = JSON.stringify(newPayment);
+
+                let res;
+                try {
+                    res = await API.tenants.update(tenantId, payload);
+                } catch (err) {
+                    // The new payment overlaps an existing one: ask, then resend with the admin's confirmation.
+                    if (newPayment && err && err.data && err.data.code === 'PERIOD_OVERLAP') {
+                        const go = await LKUI.confirm({ title: 'This period overlaps another payment', body: err.message, tone: 'warn', confirmText: 'Save and record anyway', cancelText: 'Go back' });
+                        if (!go) { LOADER.hide(btn); return; }
+                        payload.new_payment = JSON.stringify({ ...newPayment, allow_overlap: true });
+                        res = await API.tenants.update(tenantId, payload);
+                    } else {
+                        throw err;
+                    }
+                }
                 if (res.success) {
                     showToast(res.message || "Tenant updated successfully.", "success");
                     tenantModal.hide();
@@ -1879,6 +1937,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     rent: data.rent,
                     security_fee: data.security_fee,
                     payment_date: data.payment_date,
+                    rent_collected: data.rent_collected,
                     paid_from: data.paid_from,
                     paid_till: data.paid_till,
                     arrival_date: data.arrival_date,
@@ -2063,14 +2122,12 @@ document.addEventListener("DOMContentLoaded", () => {
                     arrivalInput.value = toDateInputValue(t.arrival_date);
                 }
 
-                const paidFromInput = entry.querySelector('.tenant-paid-from');
-                if (paidFromInput) {
-                    paidFromInput.value = toDateInputValue(t.paid_from);
-                }
-
-                const paidTillInput = entry.querySelector('.tenant-paid-till');
-                if (paidTillInput) {
-                    paidTillInput.value = toDateInputValue(t.paid_till);
+                // Edit mode: no paid-from / paid-till inputs. Payments live in their own panel / manager.
+                entry.querySelector('.tenant-pay-add')?.classList.add('d-none');
+                const payEdit = entry.querySelector('.tenant-pay-edit');
+                if (payEdit) {
+                    payEdit.classList.remove('d-none');
+                    if (window.TenantPayments) TenantPayments.mountEditPanel(payEdit.querySelector('.tenant-pay-panel'), id);
                 }
 
                 const aadhaarInput = entry.querySelector('.tenant-aadhaar');
@@ -2664,6 +2721,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     : `<button class="btn btn-soft-danger" onclick="blockTenant('${t.id}', true)"><i class="bi bi-slash-circle me-1"></i>Block</button>`;
                 foot += `<button class="btn btn-outline-brand" onclick="viewModalEditTenant('${t.id}')"><i class="bi bi-pencil me-1"></i>Edit</button>`;
             }
+            if (canViewTenants) {
+                foot += `<button class="btn btn-outline-brand" onclick="viewModalPayments('${t.id}')"><i class="bi bi-cash-coin me-1"></i>Rent payments</button>`;
+            }
             if (window.LK_IS_SUPER_ADMIN) {
                 foot += `<button class="btn btn-outline-brand" onclick="resetTenantPassword('${t.id}', true)"><i class="bi bi-key me-1"></i>Reset password</button>`;
             }
@@ -2675,6 +2735,14 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     window.viewModalEditTenant = function(id) { viewModal && viewModal.hide(); setTimeout(() => window.editTenant(id), 250); };
+
+    // Rent payments manager (record / correct / void) - see tenant-payments.js
+    window.openTenantPayments = function(id) {
+        if (!canViewTenants) { showToast("You don't have permission to view tenant payments.", "warning"); return; }
+        if (window.TenantPayments) TenantPayments.open(id);
+    };
+    window.viewModalPayments = function(id) { viewModal && viewModal.hide(); setTimeout(() => window.openTenantPayments(id), 250); };
+    window.lkReloadTenants = function() { return loadTenants(); };
 
     window.blockTenant = function(id, fromView) {
         const t = (allTenants || []).find(x => String(x.id) === String(id));
