@@ -1434,6 +1434,8 @@ const Auth = {
                 return false;
             }
         } catch (error) {
+            // Maintenance says nothing about the session: keep the admin signed in, on the maintenance screen.
+            if (error && error.status === 503) return true;
             // Fallback: try /admins/dashboard
             try {
                 const res = await API.admins.dashboard();
@@ -1444,6 +1446,7 @@ const Auth = {
                     return false;
                 }
             } catch (fallbackError) {
+                if (fallbackError && fallbackError.status === 503) return true;
                 Auth.clear();
                 return false;
             }
@@ -1527,6 +1530,32 @@ API.getConversationUnreadCount = async function() {
     let state = { active: null, upcoming: null };
     let offset = 0;               // server clock - browser clock
     let bar = null, overlay = null, tick = null, wasBlocked = false;
+    let screen = null, sceneLoading = null, preview = null;
+    const DEV_DOOR = 'lk_maint_signin';   // the developer asked for the sign-in form behind the screen
+    const signInOpen = () => { try { return sessionStorage.getItem(DEV_DOOR) === '1'; } catch (e) { return false; } };
+    const openSignIn = () => { try { sessionStorage.setItem(DEV_DOOR, '1'); } catch (e) { /* private mode */ } signInDismissed = true; render(); };
+    let signInDismissed = false;
+
+    // The animated screen lives in its own file and is only downloaded when it is needed.
+    const loadScene = () => {
+        if (window.LKMaintScreen) return Promise.resolve();
+        if (!sceneLoading) sceneLoading = new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = 'assets/js/maint-scene.js?v=20261223';
+            s.onload = resolve;
+            s.onerror = () => { sceneLoading = null; s.remove(); reject(new Error('scene')); };
+            document.head.appendChild(s);
+        });
+        return sceneLoading;
+    };
+    const lockPage = (on, keep) => {
+        Array.from(document.body.children).forEach((c) => {
+            if (c === keep || c.tagName === 'SCRIPT') return;
+            if (on && !c.inert) { c.inert = true; c.dataset.lkInert = '1'; }
+            else if (!on && c.dataset.lkInert) { c.inert = false; delete c.dataset.lkInert; }
+        });
+        document.body.style.overflow = on ? 'hidden' : '';
+    };
 
     const css = document.createElement('style');
     css.textContent = `
@@ -1537,14 +1566,7 @@ API.getConversationUnreadCount = async function() {
       body.lk-has-mbar{padding-top:var(--lk-mbar-h,40px)}
       body.lk-has-mbar .sidebar{top:var(--lk-mbar-h,40px)}
       body.lk-has-mbar .topbar{top:var(--lk-mbar-h,40px)}
-      .lk-mscreen{position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;padding:1.5rem;background:linear-gradient(160deg,#0e1410,#1c2a1f);color:#fff;text-align:center;font-family:system-ui,sans-serif}
-      .lk-mscreen .box{max-width:560px}
-      .lk-mscreen .ico{font-size:3.2rem;margin-bottom:.5rem}
-      .lk-mscreen h1{font-size:1.7rem;margin:.2rem 0 .6rem}
-      .lk-mscreen p{opacity:.85;font-size:1rem;margin:0 0 1.4rem;white-space:pre-line}
-      .lk-mscreen .cd{display:inline-block;font-size:2.3rem;font-weight:700;letter-spacing:.04em;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.08);border-radius:14px;padding:.5rem 1.2rem}
-      .lk-mscreen .sub{opacity:.6;font-size:.85rem;margin-top:.6rem}
-      .lk-mscreen button{margin-top:1.6rem;background:#92c24a;color:#0e1410;border:0;border-radius:10px;padding:.6rem 1.3rem;font-weight:700;cursor:pointer}`;
+      .lk-mscreen{position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;padding:1.5rem;background:#10241f;color:#fff;text-align:center;font-family:system-ui,sans-serif}`;
     document.head.appendChild(css);
 
     const now = () => Date.now() + offset;
@@ -1572,26 +1594,53 @@ API.getConversationUnreadCount = async function() {
         if (bar) { bar.remove(); bar = null; }
         document.body.classList.remove('lk-has-mbar');
     }
-    function clearOverlay() { if (overlay) { overlay.remove(); overlay = null; } }
+    function clearOverlay() {
+        if (screen) { screen.destroy(); screen = null; }
+        if (overlay) { overlay.remove(); overlay = null; lockPage(false); }
+    }
+    // Blocking screen. A plain placeholder covers the page at once; the animation replaces it when loaded.
+    function showOverlay() {
+        if (screen) { screen.update(state.active); return; }
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.className = 'lk-mscreen';
+            document.body.appendChild(overlay);
+            lockPage(true, overlay);
+        }
+        const a = state.active;
+        overlay.innerHTML = '<div><h1>' + esc(a.title || 'Maintenance in progress') + '</h1><p>' + esc(a.message || 'Please check back soon.') + '</p></div>';
+        loadScene().then(() => {
+            if (screen || !overlay || !state.active) return;
+            const onAuthPage = typeof isOnAuthPage === 'function' && isOnAuthPage();
+            screen = window.LKMaintScreen.create({ now, onRetry: () => poll(true), onSignIn: onAuthPage ? openSignIn : null });
+            screen.update(state.active);
+            overlay.remove();
+            overlay = screen.el;
+            lockPage(true, overlay);
+        }).catch(() => {});
+    }
+    // "Preview screen" in the developer console: exactly what blocked users see, with a close button.
+    function showPreview(data) {
+        return loadScene().then(() => {
+            if (preview) return;
+            const close = () => { if (!preview) return; const p = preview; preview = null; lockPage(false); p.destroy(); document.removeEventListener('keydown', esckey); };
+            const esckey = (e) => { if (e.key === 'Escape') close(); };
+            preview = window.LKMaintScreen.create({ now, onClose: close });
+            preview.update(data);
+            lockPage(true, preview.el);
+            document.addEventListener('keydown', esckey);
+        });
+    }
 
     function render() {
         if (!document.body) return;
         const a = state.active, u = state.upcoming;
         const blocking = a && a.blocking;
         const onAuth = typeof isOnAuthPage === 'function' && isOnAuthPage();
-        if (blocking && role() !== 'developer' && !onAuth) {
+        if (blocking && role() !== 'developer' && !(onAuth && (signInDismissed || signInOpen()))) {
             wasBlocked = true;
             clearBar();
-            if (!overlay) {
-                overlay = document.createElement('div');
-                overlay.className = 'lk-mscreen';
-                document.body.appendChild(overlay);
-            }
-            overlay.innerHTML = '<div class="box"><div class="ico">🛠️</div><h1>' + esc(a.title || 'Maintenance in progress') + '</h1><p>' +
-                esc(a.message || 'We are making Livinkey better. Please check back soon.') + '</p>' +
-                (a.ends_at ? '<div class="cd" id="lkMCd">' + fmt(a.ends_at - now()) + '</div><div class="sub">until we are back</div>' : '<div class="sub">We will be back shortly.</div>') +
-                '<div><button type="button" id="lkMRetry">Check again</button></div></div>';
-            const b = overlay.querySelector('#lkMRetry'); if (b) b.onclick = () => poll(true);
+            showOverlay();
             return;
         }
         clearOverlay();
@@ -1604,6 +1653,8 @@ API.getConversationUnreadCount = async function() {
         } else if (u) {
             setBar('warn', '⚠ Scheduled maintenance: <b>' + esc(u.title) + '</b> – starts in <span class="cd" data-start="' + u.starts_at + '">' + fmt(u.starts_at - now()) + '</span>' + (u.mode === 'block' ? ' · the system will be unavailable' : ''));
         } else {
+            signInDismissed = false;
+            try { sessionStorage.removeItem(DEV_DOOR); } catch (e) { /* private mode */ }
             clearBar();
             if (wasBlocked) { wasBlocked = false; window.location.reload(); }
         }
@@ -1612,8 +1663,6 @@ API.getConversationUnreadCount = async function() {
     function loop() {
         document.querySelectorAll('.lk-mbar .cd[data-end]').forEach((el) => { el.textContent = fmt(Number(el.dataset.end) - now()); });
         document.querySelectorAll('.lk-mbar .cd[data-start]').forEach((el) => { el.textContent = fmt(Number(el.dataset.start) - now()); });
-        const cd = document.getElementById('lkMCd');
-        if (cd && state.active && state.active.ends_at) cd.textContent = fmt(state.active.ends_at - now());
         // a boundary was crossed -> ask the server what is true now
         const a = state.active, u = state.upcoming;
         if ((a && a.ends_at && now() >= a.ends_at) || (u && now() >= u.starts_at)) poll(true);
@@ -1642,6 +1691,6 @@ API.getConversationUnreadCount = async function() {
         setInterval(poll, 60000);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
     }
-    window.LKMaint = { apply, poll };
+    window.LKMaint = { apply, poll, preview: showPreview };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
