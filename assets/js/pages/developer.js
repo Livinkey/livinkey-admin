@@ -203,6 +203,13 @@ document.addEventListener('DOMContentLoaded', () => {
         $('mtTitle').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     $('mtCancelEdit').addEventListener('click', resetForm);
+    // Shows the maintenance screen with whatever is typed in the form; nothing is saved or blocked.
+    $('mtPreview').addEventListener('click', () => {
+        const d = $('mtDur').value, at = Date.now();
+        const end = d === 'open' ? null : d === 'custom' ? new Date($('mtEnd').value).getTime() : at + Number(d) * 60000;
+        window.LKMaint.preview({ title: $('mtTitle').value.trim() || 'We are upgrading Livinkey', message: $('mtMsg').value.trim(), starts_at: at, ends_at: end > at ? end : null })
+            .catch(() => toast('Could not load the preview.', 'danger'));
+    });
     $('mtSave').addEventListener('click', async (ev) => {
         const title = $('mtTitle').value.trim(); if (!title) { toast('Give it a title.', 'warning'); return; }
         const targets = [...document.querySelectorAll('.mt-target')].filter((c) => c.checked).map((c) => c.value);
