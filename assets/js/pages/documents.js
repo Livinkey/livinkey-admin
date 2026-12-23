@@ -263,6 +263,14 @@ document.addEventListener("DOMContentLoaded", () => {
     // ============================================
     // RENDER GRID
     // ============================================
+    // Agreements are multi-page PDFs; everything else can be cropped by admins who may edit documents.
+    const canCrop = (d) => canReview && d.document_type !== "agreement";
+    window.cropDocument = function(id) {
+        const d = docsById[id];
+        if (!d || !canCrop(d)) return;
+        LKDocCrop.open(d.id, `${DOC_TYPES[d.document_type]?.label || d.document_type} - ${d.tenant_name || "Tenant"}`, () => loadDocuments());
+    };
+
     function renderGrid() {
         const grid = document.getElementById("documentsGrid");
         const empty = document.getElementById("documentsEmpty");
@@ -304,6 +312,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     <div class="doc-actions">
                         <button class="btn-icon" style="background:var(--surface);" title="Preview" onclick="event.stopPropagation(); previewDocument('${d.id}')"><i class="bi bi-eye"></i></button>
                         <button class="btn-icon" style="background:var(--surface);" title="Download" onclick="event.stopPropagation(); downloadDocument('${d.id}')"><i class="bi bi-download"></i></button>
+                        ${canCrop(d) ? `<button class="btn-icon" style="background:var(--surface);" title="Crop" aria-label="Crop" onclick="event.stopPropagation(); cropDocument(${d.id})"><i class="bi bi-crop"></i></button>` : ''}
                         ${canDeleteDocs ? `<button class="btn-icon" style="background:var(--surface);color:var(--danger);" title="Delete" onclick="event.stopPropagation(); deleteDocument('${d.id}')"><i class="bi bi-trash3"></i></button>` : ''}
                     </div>
                     <div class="doc-label">
@@ -313,6 +322,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         <div class="mt-1 d-flex flex-wrap gap-1 align-items-center">
                             ${isNew(d) ? '<span class="chip chip-red">NEW</span>' : ''}
                             <span class="chip ${(REVIEW[d.review_status] || REVIEW.approved).cls}"><i class="bi ${(REVIEW[d.review_status] || REVIEW.approved).icon}"></i> ${(REVIEW[d.review_status] || REVIEW.approved).label}</span>
+                            ${d.crop_source ? `<span class="chip chip-gray" title="The original upload is kept"><i class="bi bi-crop"></i> ${d.crop_source === 'auto' ? 'Auto-cropped' : 'Cropped'}</span>` : ''}
                         </div>
                         <div class="small text-muted-soft mt-1" title="${lkEsc(LKUI.fmtDateTime(d.created_at))}"><i class="bi bi-cloud-upload me-1"></i>Uploaded ${lkEsc(LKUI.timeAgo(d.created_at))}${d.uploaded_by_type === 'admin' ? ' by admin' : ''}</div>
                         ${efrroLine(d)}
@@ -558,6 +568,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function showPreviewModal(doc) {
         currentDocId = doc.id;
+        const cropBtn = document.getElementById("docCropBtn");
+        if (cropBtn) cropBtn.style.display = canCrop(doc) ? "" : "none";
         if (isNew(doc)) { doc.admin_seen_at = new Date().toISOString(); API.documents.admin.markSeen([doc.id]).catch(() => {}); setTimeout(renderGrid, 0); }
         const label = DOC_TYPES[doc.document_type]?.label || doc.document_type || 'Document';
         document.getElementById("docPreviewTitle").textContent = `${label} - ${doc.tenant_name || 'Tenant'}`;
@@ -855,6 +867,13 @@ document.addEventListener("DOMContentLoaded", () => {
         } else {
             showToast("No document selected.", "warning");
         }
+    });
+
+    document.getElementById("docCropBtn")?.addEventListener("click", function() {
+        if (!currentDocId) return;
+        const id = currentDocId;
+        previewModal.hide();
+        cropDocument(id);
     });
 
     document.getElementById("docDeleteBtn")?.addEventListener("click", function() {

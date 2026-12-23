@@ -22,7 +22,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // ---- iPhone / Android helpers
     const PLAT = { ios: { label: 'iPhone', icon: 'bi-apple', cls: 'bg-dark-subtle text-dark' }, android: { label: 'Android', icon: 'bi-android2', cls: 'bg-success-subtle text-success' }, web: { label: 'Web', icon: 'bi-globe2', cls: 'bg-info-subtle text-info' } };
     const platList = (u) => String(u.platforms || '').split(',').map(x => x.trim()).filter(Boolean);
-    const platBadge = (p) => { const m = PLAT[p] || { label: p || '?', icon: 'bi-phone', cls: 'bg-secondary-subtle text-secondary' }; return `<span class="badge ${m.cls}" title="${esc(m.label)}"><i class="bi ${m.icon} me-1"></i>${esc(m.label)}</span>`; };
+    const platBadge = (p) => { const m = PLAT[p] || { label: p || 'Phone type not reported', icon: 'bi-phone', cls: 'bg-secondary-subtle text-secondary' }; return `<span class="badge ${m.cls}" title="${esc(m.label)}"><i class="bi ${m.icon} me-1"></i>${esc(m.label)}</span>`; };
     const versionText = (v) => v ? `v${esc(v)}` : '<span title="Older app build that did not report its version">version unknown</span>';
     const canDelete=lkIsSuper((Auth.getSession()||{}).role)||Permissions.hasPermission('activity_logs','delete');
     const tlSel=new Set(); let tlUser=null, tlRows=[];
@@ -103,13 +103,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
             // iPhone vs Android + versions
             const pl = {}; (d.platforms || []).forEach(x => { pl[x.platform] = Number(x.users || 0); });
-            const known = Object.keys(pl).filter(k => pl[k] > 0), sum = known.reduce((n, k) => n + pl[k], 0);
+            const known = ['ios', 'android', 'web'].filter(k => pl[k] > 0), sum = known.reduce((n, k) => n + pl[k], 0);
             document.getElementById("platformSplit").innerHTML = sum
                 ? '<div class="d-flex flex-column gap-3">' + ['ios', 'android', 'web'].filter(k => pl[k] > 0).map(k => { const m = PLAT[k], pct = Math.round(pl[k] / sum * 100);
                     return `<div><div class="d-flex justify-content-between align-items-center mb-1"><span class="fw-semibold"><i class="bi ${m.icon} me-1"></i>${m.label}</span><span><b>${pl[k]}</b> <span class="text-muted-soft small">· ${pct}%</span></span></div><div class="progress" style="height:8px"><div class="progress-bar ${k === 'ios' ? 'bg-dark' : k === 'android' ? 'bg-success' : 'bg-info'}" style="width:${pct}%"></div></div></div>`; }).join('') + '</div>'
                 : '<div class="text-muted-soft small">Nobody has opened the app yet.</div>';
+            const unreported = Number((d.platforms || []).find(x => !x.platform)?.users || 0);
+            if (unreported) document.getElementById("platformSplit").insertAdjacentHTML('beforeend', `<div class="text-muted-soft small mt-2">${unreported} using the app without reporting a phone type (not included in the percentages).</div>`);
             const vb = document.getElementById("versionsTbody"), vers = d.versions || [];
-            vb.innerHTML = vers.length ? vers.map(v => `<tr><td>${platBadge(v.platform)}</td><td>${v.version === 'unknown' ? '<span class="text-muted-soft">unknown (older build)</span>' : 'v' + esc(v.version)}</td><td><b>${Number(v.users || 0)}</b></td><td class="text-muted-soft small">${v.last_seen ? date(v.last_seen) : '—'}</td></tr>`).join('') : '<tr><td colspan="4" class="text-center text-muted-soft py-3">No version data yet.</td></tr>';
+            vb.innerHTML = vers.length ? vers.map(v => `<tr><td>${platBadge(v.platform)}</td><td>${v.version === 'unknown' ? '<span class="text-muted-soft">not reported</span>' : 'v' + esc(v.version)}</td><td><b>${Number(v.users || 0)}</b></td><td class="text-muted-soft small">${v.last_seen ? date(v.last_seen) : '—'}</td></tr>`).join('') : '<tr><td colspan="4" class="text-center text-muted-soft py-3">No version data yet.</td></tr>';
             document.getElementById("versionsNote").textContent = vers.some(v => v.version === 'unknown') ? 'Builds without a version were released before version reporting was added; they update as soon as the tenant opens a newer app.' : '';
         } catch (_) {}
     }

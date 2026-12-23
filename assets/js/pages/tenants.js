@@ -1031,12 +1031,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 const _pl = (t._app_platforms && t._app_platforms.length) ? t._app_platforms : (t._app_platform ? [t._app_platform] : []);
                 const _plIcons = _pl.map(p => p === 'ios' ? '<i class="bi bi-apple"></i>' : p === 'android' ? '<i class="bi bi-android2"></i>' : '').join(' ');
                 const _plTxt = _pl.map(p => p === 'ios' ? 'iPhone' : p === 'android' ? 'Android' : p).join(' + ');
-                appChip = `<span class="chip chip-green" title="${LKUI.esc(_plTxt + (t._app_version ? ' · v' + t._app_version : ''))}">${_plIcons || '<i class="bi bi-phone"></i>'} Installed</span>` +
+                appChip = `<span class="chip chip-green" title="${LKUI.esc((_plTxt || 'Phone type not reported') + (t._app_version ? ' · v' + t._app_version : ''))}">${_plIcons || '<i class="bi bi-phone"></i>'} Installed</span>` +
                     (t._app_logged_in === false ? ' <span class="chip chip-amber" title="App is on the phone, but the tenant is logged out">Logged out</span>' : '');
             } else if (t._app_uninstalled === true) {
                 appChip = '<span class="chip chip-red" title="The phone no longer has the app"><i class="bi bi-phone-slash"></i> Uninstalled</span>';
             } else if (t._app_installed === false) {
-                appChip = '<span class="chip chip-gray" title="Never opened the app"><i class="bi bi-phone-slash"></i> Not Installed</span>';
+                appChip = '<span class="chip chip-gray" title="No sign-in from the app recorded yet"><i class="bi bi-phone-slash"></i> Not Installed</span>';
             }
             let lastAct = '—';
             if (t._last_app_activity) {
@@ -2729,7 +2729,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const appLine = app.installed
                 ? '<span class="chip chip-green"><i class="bi bi-phone"></i> Installed</span>' + (app.logged_in ? '' : ' <span class="chip chip-amber">Logged out</span>')
                 : ((app.devices || []).some(d => d.uninstalled_at) ? '<span class="chip chip-red">Uninstalled</span>' : '<span class="chip chip-gray">Not installed</span>');
-            html += vsec('Mobile app', 'bi-phone', vrow('App status', appLine) + vrow('Phone', platsNow.length ? platsNow.map(platChip).join(' ') : '—') + vrow('Last opened', vdt(app.last_opened_at)) + vrow('App version', app.app_version ? 'v' + LKUI.esc(app.app_version) : (app.installed ? '<span class="text-muted">unknown (older build)</span>' : '—')) + ((app.devices || []).length > 1 ? vrow('All phones', devRows) : '') + vrow('Password set by tenant', Number(t.must_change_password) === 1 ? 'Not yet (temporary password)' : 'Yes'));
+            html += vsec('Mobile app', 'bi-phone', vrow('App status', appLine) + vrow('Phone', platsNow.length ? platsNow.map(platChip).join(' ') : (app.installed ? '<span class="text-muted">type not reported</span>' : '—')) + vrow('Last opened', vdt(app.last_opened_at)) + vrow('App version', app.app_version ? 'v' + LKUI.esc(app.app_version) : (app.installed ? '<span class="text-muted">not reported</span>' : '—')) + ((app.devices || []).length > 1 ? vrow('All phones', devRows) : '') + vrow('Password set by tenant', Number(t.must_change_password) === 1 ? 'Not yet (temporary password)' : 'Yes'));
 
             const docStatus = { approved: 'chip-green', pending: 'chip-amber', rejected: 'chip-red' };
             html += `<div class="section-card mb-3"><div class="card-head"><h6 class="mb-0"><i class="bi bi-files me-2"></i>Documents (${documents.length})</h6></div>` +

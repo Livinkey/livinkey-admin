@@ -971,6 +971,9 @@ const API = {
             downloadSingle: (documentId) => 
                 apiRequest(`/documents/admin/${documentId}/download`, 'GET'),
             statusSummary: () => apiRequest('/documents/admin/status-summary', 'GET'),
+            getCrop: (id) => apiRequest(`/documents/admin/${id}/crop`, 'GET'),
+            crop: (id, corners, rotate) => apiRequest(`/documents/admin/${id}/crop`, 'POST', { corners, rotate }),
+            restoreCrop: (id) => apiRequest(`/documents/admin/${id}/crop`, 'DELETE'),
             review: (id, action, note) => apiRequest(`/documents/admin/${id}/review`, 'POST', { action, note }),
             reviewBulk: (ids, action, note) => apiRequest('/documents/admin/review/bulk', 'POST', { ids, action, note }),
             reviewSummary: (pgId) => apiRequest('/documents/admin/review-summary' + lkQS({ pg_id: pgId }), 'GET'),
