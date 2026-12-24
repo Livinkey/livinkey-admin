@@ -23,7 +23,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const PLAT = { ios: { label: 'iPhone', icon: 'bi-apple', cls: 'bg-dark-subtle text-dark' }, android: { label: 'Android', icon: 'bi-android2', cls: 'bg-success-subtle text-success' }, web: { label: 'Web', icon: 'bi-globe2', cls: 'bg-info-subtle text-info' } };
     const platList = (u) => String(u.platforms || '').split(',').map(x => x.trim()).filter(Boolean);
     const platBadge = (p) => { const m = PLAT[p] || { label: p || 'Phone type not reported', icon: 'bi-phone', cls: 'bg-secondary-subtle text-secondary' }; return `<span class="badge ${m.cls}" title="${esc(m.label)}"><i class="bi ${m.icon} me-1"></i>${esc(m.label)}</span>`; };
-    const versionText = (v) => v ? `v${esc(v)}` : '<span title="Older app build that did not report its version">version unknown</span>';
+    const versionText = (v) => LKApp.version(v);
     const canDelete=lkIsSuper((Auth.getSession()||{}).role)||Permissions.hasPermission('activity_logs','delete');
     const tlSel=new Set(); let tlUser=null, tlRows=[];
     if(!canExport) document.getElementById('exportBtn')?.classList.add('d-none');
@@ -66,7 +66,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const tbody=document.getElementById("usersTbody");
         const status=document.getElementById("statusFilter").value;
         const plat=document.getElementById("platformFilter")?.value||"";
-        let data=users.filter(u => (!status || (status==="installed" ? !!u.installed : !u.installed)) && (!plat || (platList(u).includes(plat) || (!u.installed && u.platform===plat))));
+        let data=users.filter(u => (!status || (status==="installed" ? !!u.installed : status==="not_installed" ? !u.installed : u.status===status)) && (!plat || LKApp.phones(u).includes(plat)));
         const totalPages=Math.max(1,Math.ceil(data.length/pageSize));
         if(page>totalPages) page=totalPages;
         const visible=data.slice((page-1)*pageSize,page*pageSize);
@@ -77,9 +77,7 @@ document.addEventListener("DOMContentLoaded", () => {
         tbody.innerHTML=visible.map(u=>`
           <tr>
             <td data-label="User"><div class="cell-stack"><span class="cs-main">${esc(u.full_name||"—")}</span><span class="cs-sub ellip" title="${esc(u.email||"")}">${esc(u.email||"")}</span><span class="cs-sub">${u.role==="guest"?"Guest":"Tenant"} · ${esc(u.pg_name||"No PG")}</span></div></td>
-            <td data-label="App status"><div class="cell-stack"><div class="cell-chips">${u.installed
-              ? (u.logged_in ? '<span class="badge bg-success-subtle text-success">Installed</span>' : '<span class="badge bg-success-subtle text-success">Installed</span> <span class="badge bg-warning-subtle text-warning" title="The app is on the phone but the person is logged out">Logged out</span>')
-              : (u.uninstalled ? '<span class="badge bg-danger-subtle text-danger" title="The phone no longer has the app">Uninstalled</span>' : '<span class="badge bg-secondary-subtle text-secondary" title="Never opened the app">Never installed</span>')}${u.installed || u.uninstalled ? ` ${(platList(u).length ? platList(u) : (u.platform ? [u.platform] : [])).map(platBadge).join(' ')}` : ''}${u.installed && u.app_version ? ` <span class="cs-sub">${versionText(u.app_version)}</span>` : (u.installed ? ` <span class="cs-sub">${versionText(null)}</span>` : '')}</div><span class="cs-sub">Last active: ${date(u.last_app_activity)}</span></div></td>
+            <td data-label="App status"><div class="cell-stack"><div class="cell-chips">${LKApp.badge(u.status)}${u.status!=='not_seen' ? ` ${(LKApp.phones(u).length ? LKApp.phones(u) : [null]).map(platBadge).join(' ')}` : ''}${u.installed ? ` <span class="cs-sub">${versionText(u.app_version)}</span>` : ''}</div><span class="cs-sub">Last active: ${date(u.last_app_activity)}</span></div></td>
             <td data-label="Recent activity"><button class="btn btn-sm btn-outline-brand" onclick="openTimeline(${u.id},'${esc(u.full_name||"User")}','${u.role}')"><i class="bi bi-clock-history me-1"></i>Timeline</button></td>
             <td class="text-end" data-label="">${canMessage
               ? `<button class="btn btn-sm btn-icon" title="Send Message" onclick="openMessage(${u.id},'${esc(u.full_name||"User")}')"><i class="bi bi-chat-left-text"></i></button>`
@@ -101,13 +99,17 @@ document.addEventListener("DOMContentLoaded", () => {
                 return `<tr><td>${esc(pg.name||"—")}</td><td>${total}</td><td>${installed}</td><td>${total?Math.round(installed/total*100):0}%</td></tr>`;
             }).join("") : '<tr><td colspan="4" class="text-center text-muted-soft py-3">No PG data available.</td></tr>';
 
+            const counts = d.status_breakdown || {};
+            document.getElementById("statusBreakdown").innerHTML = Object.entries(LKApp.STATUS).map(([key, m]) =>
+                `<button type="button" class="btn btn-sm border ${m.badge}" data-status="${key}" title="${esc(m.hint)}"><i class="bi ${m.icon} me-1"></i>${m.label} <b class="ms-1">${Number(counts[key] || 0)}</b></button>`).join('');
+
             // iPhone vs Android + versions
             const pl = {}; (d.platforms || []).forEach(x => { pl[x.platform] = Number(x.users || 0); });
             const known = ['ios', 'android', 'web'].filter(k => pl[k] > 0), sum = known.reduce((n, k) => n + pl[k], 0);
             document.getElementById("platformSplit").innerHTML = sum
                 ? '<div class="d-flex flex-column gap-3">' + ['ios', 'android', 'web'].filter(k => pl[k] > 0).map(k => { const m = PLAT[k], pct = Math.round(pl[k] / sum * 100);
                     return `<div><div class="d-flex justify-content-between align-items-center mb-1"><span class="fw-semibold"><i class="bi ${m.icon} me-1"></i>${m.label}</span><span><b>${pl[k]}</b> <span class="text-muted-soft small">· ${pct}%</span></span></div><div class="progress" style="height:8px"><div class="progress-bar ${k === 'ios' ? 'bg-dark' : k === 'android' ? 'bg-success' : 'bg-info'}" style="width:${pct}%"></div></div></div>`; }).join('') + '</div>'
-                : '<div class="text-muted-soft small">Nobody has opened the app yet.</div>';
+                : '<div class="text-muted-soft small">No phone types reported yet.</div>';
             const unreported = Number((d.platforms || []).find(x => !x.platform)?.users || 0);
             if (unreported) document.getElementById("platformSplit").insertAdjacentHTML('beforeend', `<div class="text-muted-soft small mt-2">${unreported} using the app without reporting a phone type (not included in the percentages).</div>`);
             const vb = document.getElementById("versionsTbody"), vers = d.versions || [];
@@ -115,6 +117,14 @@ document.addEventListener("DOMContentLoaded", () => {
             document.getElementById("versionsNote").textContent = vers.some(v => v.version === 'unknown') ? 'Builds without a version were released before version reporting was added; they update as soon as the tenant opens a newer app.' : '';
         } catch (_) {}
     }
+
+    // A status count is also a shortcut to that list.
+    document.getElementById("statusBreakdown").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-status]"); if (!b) return;
+        document.getElementById("statusFilter").value = b.dataset.status;
+        page = 1; renderUsers();
+        document.getElementById("usersTbody").closest(".card")?.scrollIntoView({ behavior: "smooth" });
+    });
 
     window.openTimeline=async function(id,name,role){
         document.getElementById("timelineTitle").textContent=name;
