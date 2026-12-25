@@ -18,9 +18,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const canDecide = Permissions.canEdit('checkouts');
     const canRestore = Permissions.canEdit('archive');
     const canPurge = Permissions.canDelete('archive');
+    const canDelete = Permissions.canDelete('checkouts');
+    const COLS = canDelete ? 9 : 8;
+    const selected = new Set();
 
     if (!canView) {
-        $('coBody').innerHTML = '<tr><td colspan="8" class="text-center text-danger py-4">You do not have permission to view checkouts.</td></tr>';
+        $('coBody').innerHTML = `<tr><td colspan="${COLS}" class="text-center text-danger py-4">You do not have permission to view checkouts.</td></tr>`;
         return;
     }
 
@@ -174,15 +177,18 @@ document.addEventListener('DOMContentLoaded', () => {
     // ------------------------------------------------------------ list
     async function loadList() {
         const body = $('coBody');
-        body.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Loading…</td></tr>';
+        selected.clear();
+        syncSelection();
+        body.innerHTML = `<tr><td colspan="${COLS}" class="text-center text-muted py-4">Loading…</td></tr>`;
         syncNodes();
         const p = currentParams();
         try {
             const res = await API.checkouts.list(p);
             rows = (res.success && res.data) ? res.data : [];
+            syncSelection();
             if (!rows.length) {
                 const filtered = Object.values(p).some(v => v !== undefined);
-                body.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-5">${filtered
+                body.innerHTML = `<tr><td colspan="${COLS}" class="text-center text-muted py-5">${filtered
                     ? 'No checkout records match your filters. <a href="#" id="coEmptyClear">Clear filters</a>'
                     : 'No checkouts yet. When a tenant requests to leave from the app, it appears here.'}</td></tr>`;
                 $('coEmptyClear')?.addEventListener('click', (e) => { e.preventDefault(); $('btnClear').click(); });
@@ -193,12 +199,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (e.target.closest('button, a, input')) return;
                 openDetail(tr.dataset.id);
             }));
+            body.querySelectorAll('.co-check').forEach(box => box.addEventListener('change', () => {
+                if (box.checked) selected.add(box.value); else selected.delete(box.value);
+                syncSelection();
+            }));
+            body.querySelectorAll('tr.co-row td.co-sel').forEach(td => td.addEventListener('click', (e) => e.stopPropagation()));
             body.querySelectorAll('[data-act]').forEach(btn => btn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 runAction(btn.dataset.act, btn.dataset.id);
             }));
         } catch (e) {
-            body.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-4">${esc(e.message || 'Failed to load checkouts')}</td></tr>`;
+            body.innerHTML = `<tr><td colspan="${COLS}" class="text-center text-danger py-4">${esc(e.message || 'Failed to load checkouts')}</td></tr>`;
         }
     }
 
@@ -208,6 +219,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (canDecide && r.status === 'pending') h += b('approve', 'bi-check2-circle', 'Approve') + b('reject', 'bi-x-circle', 'Reject', 'danger');
         if (canDecide && r.status === 'approved') h += b('withdraw', 'bi-slash-circle', 'Withdraw approval', 'danger');
         if (canDecide && needsRefund(r)) h += b('refund', 'bi-cash-coin', 'Mark deposit returned');
+        if (canDelete) h += b('delete', 'bi-trash3', 'Delete record permanently', 'danger');
         return h;
     }
     const needsRefund = (r) => r.status === 'completed' && r.refund_status !== 'refunded' && Number(r.security_fee) > 0;
@@ -217,6 +229,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const asked = r.requested_leaving_date && r.approved_leaving_date && r.requested_leaving_date !== r.approved_leaving_date
             ? `<div class="small text-muted-soft">asked ${fmtD(r.requested_leaving_date)}</div>` : '';
         return `<tr class="co-row" data-id="${esc(r.id)}" style="cursor:pointer;" title="Click to view the full journey">
+            ${canDelete ? `<td class="co-sel"><input type="checkbox" class="form-check-input co-check" value="${esc(r.id)}" aria-label="Select ${esc(r.tenant_name || 'record')}"></td>` : ''}
             <td><div class="fw-semibold">${esc(r.tenant_name || '—')}</div>
                 <div class="small text-muted-soft">${esc(r.tenant_phone || r.tenant_email || '')}</div></td>
             <td><div>${esc(r.pg_name || '—')}</div><div class="small text-muted-soft">Room ${esc(r.room_number || '—')}</div></td>
@@ -374,6 +387,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function runAction(act, id, known) {
         if (act === 'view') return openDetail(id);
+        if (act === 'delete') return removeRecords({ ids: [Number(id)] }, byId(id) ? [byId(id)] : []);
         let r = known || byId(id);
         if (!r) {
             try { const res = await API.checkouts.get(id); r = res.data; } catch (e) { showToast(e.message || 'Could not load this record', 'danger'); return; }
@@ -522,6 +536,62 @@ document.addEventListener('DOMContentLoaded', () => {
             LOADER.hide(btn);
         };
         confirmModal.show();
+    }
+
+    // ------------------------------------------------------------ permanent delete
+    const isProtected = (r) => r.status === 'pending' || r.status === 'approved' || (needsRefund(r) && r.refund_status === 'pending');
+
+    function syncSelection() {
+        if (!canDelete) return;
+        const n = selected.size;
+        $('coBulkCount').textContent = n;
+        $('coBulk').classList.toggle('show', n > 0);
+        const all = $('coSelAll');
+        all.checked = n > 0 && n === rows.length;
+        all.indeterminate = n > 0 && n < rows.length;
+        const filtered = Object.values(currentParams()).some(v => v !== undefined);
+        $('btnDeleteAll').innerHTML = `<i class="bi bi-trash3 me-1"></i> ${filtered ? 'Delete all matching' : 'Delete all'}`;
+        $('btnDeleteAll').disabled = !rows.length;
+    }
+
+    /** Asks for confirmation (type DELETE), then deletes. `shown` = the loaded rows the request covers. */
+    async function removeRecords(target, shown) {
+        const risky = shown.filter(isProtected).length;
+        const what = target.all
+            ? (Object.values(target.filters).some(v => v !== undefined) ? 'every record matching your filters' : 'every checkout record')
+            : `${target.ids.length} checkout record${target.ids.length === 1 ? '' : 's'}`;
+        let includeProtected = false;
+        const onToggle = (e) => { if (e.target.id === 'coIncludeProtected') includeProtected = e.target.checked; };
+        document.addEventListener('change', onToggle);
+        const ok = await LKUI.confirm({
+            title: 'Delete permanently?',
+            html: true,
+            body: `This removes <b>${what}</b> from the ledger, including deposit history. Tenants, bills and documents are not touched. It cannot be undone.`
+                + (risky ? `<span class="d-block alert alert-warning small text-start mt-3 mb-0">${risky} of these ${risky === 1 ? 'is an open request or has a deposit' : 'are open requests or have deposits'} still to return. They are kept unless you tick the box.
+                    <label class="d-block mt-2"><input type="checkbox" class="form-check-input me-1" id="coIncludeProtected"> Delete those too</label></span>` : ''),
+            requireText: 'DELETE',
+            confirmText: 'Delete permanently'
+        });
+        document.removeEventListener('change', onToggle);
+        if (!ok) return;
+        try {
+            const res = unwrap(await API.checkouts.remove({ ...target, include_protected: includeProtected, confirm: 'DELETE' }));
+            showToast(res.message, res.data.deleted ? 'success' : 'warning');
+            await Promise.all([loadStats(), loadList()]);
+        } catch (e) { showToast(e.message || 'Delete failed', 'danger'); }
+    }
+
+    if (canDelete) {
+        $('coSelHead').classList.remove('d-none');
+        $('btnDeleteAll').classList.remove('d-none');
+        $('coSelAll').addEventListener('change', (e) => {
+            selected.clear();
+            document.querySelectorAll('#coBody .co-check').forEach(box => { box.checked = e.target.checked; if (box.checked) selected.add(box.value); });
+            syncSelection();
+        });
+        $('coBulkClear').addEventListener('click', () => { $('coSelAll').checked = false; $('coSelAll').dispatchEvent(new Event('change')); });
+        $('coBulkDelete').addEventListener('click', () => removeRecords({ ids: [...selected].map(Number) }, rows.filter(r => selected.has(String(r.id)))));
+        $('btnDeleteAll').addEventListener('click', () => removeRecords({ all: true, filters: currentParams() }, rows));
     }
 
     // ------------------------------------------------------------ export

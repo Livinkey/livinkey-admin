@@ -1152,7 +1152,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.getElementById("customMessageForm")?.addEventListener("submit", async function(e) {
         e.preventDefault();
-        const btn = this.querySelector('button[type="submit"]');
+        // The Send button sits in the modal footer, outside this <form> (linked by its form= attribute).
+        const btn = e.submitter || document.querySelector('[form="customMessageForm"]');
+        if (btn.disabled) return;
         const originalText = btn.innerHTML;
         LOADER.show(btn, 'Sending...');
 
@@ -1171,7 +1173,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const res = await API.bills.sendCustomMessage(billId, subject, message, messageFile);
 
             if (res.success) {
-                showToast(res.message || "Custom message sent successfully.", "success");
+                showToast(res.message || "Custom message sent successfully.", res.data?.delivered === false ? "warning" : "success");
                 messageModal.hide();
                 loadData();
             } else {

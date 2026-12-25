@@ -1217,7 +1217,8 @@ const API = {
         get: (id) => apiRequest(`/checkouts/${id}`, 'GET'),
         approve: (id, payload = {}) => apiRequest(`/checkouts/${id}/approve`, 'POST', payload),
         reject: (id, reason) => apiRequest(`/checkouts/${id}/reject`, 'POST', { reason }),
-        refund: (id, payload = {}) => apiRequest(`/checkouts/${id}/refund`, 'POST', payload)
+        refund: (id, payload = {}) => apiRequest(`/checkouts/${id}/refund`, 'POST', payload),
+        remove: (payload) => apiRequest('/checkouts/delete', 'POST', payload)
     },
 
     expenses: {
