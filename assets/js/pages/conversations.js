@@ -12,7 +12,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const FILTERS = [["all", "All"], ["unread", "Unread"], ["tenant", "Tenants"], ["guest", "Guests"], ["admin", "Admins"], ["unknown", "Others"]];
   const QUICK = [
-    ["Thanks", "Thank you for reaching out! This number is not monitored, so please message us on +91 9878383497 and we will help you there."],
+    ["Thanks", "Thank you for reaching out! This number is not monitored, so please message us here and we will help you: https://wa.me/919878383497"],
     ["Payment received", "We have received your payment. Thank you! Your receipt is available in the Livinkey app."],
     ["Maintenance", "Our maintenance team has been informed and will visit as soon as possible. Please share a convenient time."],
     ["Need details", "Could you please share a few more details (room number and a photo, if possible) so we can help faster?"],
