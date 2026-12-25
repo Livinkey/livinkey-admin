@@ -744,6 +744,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 : previousOutstanding + totalDue;
             const previousBills = Array.isArray(b.previous_outstanding_bills) ? b.previous_outstanding_bills : [];
 
+            // Split what is owed into charges and late fine (payments are counted against charges first).
+            const unpaid = Array.isArray(b.outstanding_bills) && b.outstanding_bills.length
+                ? b.outstanding_bills : [{ fine_amount: fineAmount, due_amount: totalDue }];
+            const lateFineDue = Math.min(tenantOutstanding, unpaid.reduce((sum, x) =>
+                sum + Math.min(parseFloat(x.fine_amount) || 0, parseFloat(x.due_amount) || 0), 0));
+            const balanceWithoutFine = Math.max(tenantOutstanding - lateFineDue, 0);
             const previousBillsHtml = previousBills.length
                 ? `<div class="mt-2">${previousBills.map(pb => `
                     <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
@@ -780,11 +786,15 @@ document.addEventListener("DOMContentLoaded", () => {
                     <div class="p-3 rounded-3 border" style="background:var(--bg);">
                         <div class="fw-semibold mb-2">Tenant Outstanding Balance</div>
                         <div class="row g-2">
-                            <div class="col-md-4"><span class="text-muted-soft">Previous Due:</span> <strong class="${previousOutstanding > 0 ? 'text-danger' : 'text-success'}">${fmtINR(previousOutstanding)}</strong></div>
-                            <div class="col-md-4"><span class="text-muted-soft">This Bill Due:</span> <strong>${fmtINR(totalDue)}</strong></div>
-                            <div class="col-md-4"><span class="text-muted-soft">Total Outstanding:</span> <strong class="${tenantOutstanding > 0 ? 'text-danger' : 'text-success'}">${fmtINR(tenantOutstanding)}</strong></div>
+                            <div class="col-md-6"><span class="text-muted-soft">Previous Due:</span> <strong class="${previousOutstanding > 0 ? 'text-danger' : 'text-success'}">${fmtINR(previousOutstanding)}</strong></div>
+                            <div class="col-md-6"><span class="text-muted-soft">This Bill Due:</span> <strong>${fmtINR(totalDue)}</strong></div>
                         </div>
                         ${previousBills.length ? `<details class="mt-3"><summary class="fw-semibold" style="cursor:pointer;">View previous unpaid bills (${previousBills.length})</summary>${previousBillsHtml}</details>` : previousBillsHtml}
+                        <div class="border-top mt-3 pt-2">
+                            <div class="d-flex justify-content-between py-1"><span>Balance (without fine)</span><strong>${fmtINR(balanceWithoutFine)}</strong></div>
+                            <div class="d-flex justify-content-between py-1"><span>Late fine</span><strong class="${lateFineDue > 0 ? 'text-danger' : ''}">${fmtINR(lateFineDue)}</strong></div>
+                            <div class="d-flex justify-content-between border-top pt-2 fs-6"><strong>Total outstanding</strong><strong class="${tenantOutstanding > 0 ? 'text-danger' : 'text-success'}">${fmtINR(tenantOutstanding)}</strong></div>
+                        </div>
                     </div>
                 </div>
                 ${b.admin_note ? `<div class="col-12"><span class="text-muted-soft">Admin Note${b.admin_note_by ? ` (${b.admin_note_by})` : ''}:</span> <div class="mt-1 p-2 border rounded-2 bg-light">${b.admin_note}</div></div>` : ''}

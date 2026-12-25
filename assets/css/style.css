@@ -1731,3 +1731,11 @@ input[type=date].form-control,input[type=time].form-control,input[type=month].fo
 .tp-upcoming .tp-up{border:1px dashed var(--brand,#5E8A2E); background:rgba(94,138,46,.07); color:inherit; border-radius:999px; padding:.3rem .8rem; cursor:pointer; font-weight:600;}
 .tp-upcoming .tp-up:hover{background:rgba(94,138,46,.15);}
 .tp-note{font-size:.78rem; color:var(--muted);}
+
+/* Maintenance: stacked cells (same layout language as Tenants) */
+.maint-v2 .mr-request{max-width:320px; align-items:flex-start;}
+.maint-v2 .mr-desc{font-size:.82rem; white-space:pre-line; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;}
+.maint-v2 .mr-desc.open{display:block;}
+.maint-v2 .mr-more,.maint-v2 .mr-photo{border:0; background:none; padding:0; font-size:.76rem; font-weight:600; color:var(--lk-green); display:inline-flex; align-items:center; gap:.4rem;}
+.maint-v2 .mr-photo img{width:40px; height:30px; object-fit:cover; border-radius:4px;}
+@media (max-width:767px){ .maint-v2 .mr-request{max-width:100%;} }

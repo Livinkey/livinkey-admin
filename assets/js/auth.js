@@ -69,18 +69,13 @@ function initLoginPage() {
             }
         }).catch(() => {
             // Any error means we should stay on login page
-            Auth.clear();
+            
         });
         return;
     }
 
-    // FIX: If there's a token in localStorage but not sessionStorage, it's a legacy
-    // "remember me" token. Do NOT auto-restore - force a fresh login.
-    const localToken = localStorage.getItem('lk_token');
-    if (localToken && !sessionStorage.getItem('lk_token')) {
-        // Clean up legacy localStorage token
-        Auth.clearLocalStorage();
-    }
+    // No saved sign-in: try the secure cookie before asking for the password again.
+    Auth.restore().then(ok => { if (ok) window.location.replace("dashboard.html"); });
 
     document.getElementById("togglePwd")?.addEventListener("click", function() {
         const pwd = document.getElementById("password");
@@ -546,12 +541,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 window.location.href = 'index.html';
             });
         } else {
-            // FIX: Check if there's a legacy token in localStorage but not session
-            const localToken = localStorage.getItem('lk_token');
-            if (localToken) {
-                // Clean up legacy localStorage token
-                Auth.clearLocalStorage();
-            }
             window.location.href = 'index.html';
             return;
         }

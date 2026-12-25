@@ -2308,10 +2308,10 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!Auth.isAuthenticated()) {
             const token = Auth.getTokenFromStorage();
             if (token) {
-                sessionStorage.setItem('lk_token', token);
+                localStorage.setItem('lk_token', token);
                 const session = localStorage.getItem('lk_session');
                 if (session) {
-                    sessionStorage.setItem('lk_session', session);
+                    localStorage.setItem('lk_session', session);
                 }
                 if (Auth.isAuthenticated()) {
                     showToast("Session restored. Please try again.", "success");
@@ -2444,10 +2444,10 @@ document.addEventListener("DOMContentLoaded", () => {
                     
                     const token = localStorage.getItem('lk_token');
                     if (token) {
-                        sessionStorage.setItem('lk_token', token);
+                        localStorage.setItem('lk_token', token);
                         const session = localStorage.getItem('lk_session');
                         if (session) {
-                            sessionStorage.setItem('lk_session', session);
+                            localStorage.setItem('lk_session', session);
                         }
                         try {
                             const retryRes = await API.documents.admin.getByTenant(id);

@@ -3,7 +3,7 @@
  *
  * One ledger for every departure: request -> decision -> leaving date -> checkout -> deposit return.
  * Tenants request in the app (>= 1 month ahead); admins with the "checkouts" permission approve or reject
- * here; only the tenant completes the checkout in the app; the security deposit is handed back in cash and
+ * here; only the tenant completes the checkout in the app; the security deposit is returned (by any payment method) and
  * recorded here.
  */
 document.addEventListener('DOMContentLoaded', () => {
@@ -64,9 +64,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (fee <= 0) return '<span class="text-muted-soft">—</span>';
         if (r.status === 'completed') {
             if (r.refund_status === 'refunded') {
-                return `<div><span class="chip chip-green">Returned</span></div><div class="small text-muted-soft mt-1">${money(r.refund_amount)} in cash${Number(r.deduction_amount) > 0 ? ` · ${money(r.deduction_amount)} deducted` : ''}</div>`;
+                return `<div><span class="chip chip-green">Returned</span></div><div class="small text-muted-soft mt-1">${money(r.refund_amount)} returned${Number(r.deduction_amount) > 0 ? ` · ${money(r.deduction_amount)} deducted` : ''}</div>`;
             }
-            return `<div><span class="chip chip-amber">To return</span></div><div class="small text-muted-soft mt-1">${money(fee)} in cash</div>`;
+            return `<div><span class="chip chip-amber">To return</span></div><div class="small text-muted-soft mt-1">${money(fee)} · any method</div>`;
         }
         if (r.status === 'pending' || r.status === 'approved') {
             const dues = Number(r.outstanding_dues || 0);
@@ -141,7 +141,7 @@ document.addEventListener('DOMContentLoaded', () => {
             $('nCompletedSub').textContent = `${s.completed_this_month} this month`;
             $('nRefund').textContent = s.refunds_pending;
             $('nRefundSub').textContent = s.refunds_pending > 0
-                ? `${money(s.refunds_pending_amount)} to hand back in cash`
+                ? `${money(s.refunds_pending_amount)} to return`
                 : `${money(s.refunded_total)} returned so far`;
             $('nRejected').textContent = s.rejected;
             $('nCancelled').textContent = s.cancelled;
@@ -268,15 +268,15 @@ document.addEventListener('DOMContentLoaded', () => {
         if (r.status === 'approved') {
             add('now', 'Leaving date', `<b>${fmtD(r.approved_leaving_date)}</b> ${countdown(r)}<br>The tenant checks out in the app on or after this date, once dues are clear.`);
             add('todo', 'Checked out', 'Done by the tenant in the app.');
-            add('todo', 'Security deposit returned', Number(r.security_fee) > 0 ? `${money(r.security_fee)} handed back in cash after checkout.` : 'No deposit on record.');
+            add('todo', 'Security deposit returned', Number(r.security_fee) > 0 ? `${money(r.security_fee)} returned after checkout.` : 'No deposit on record.');
         } else if (r.status === 'completed') {
             add('done', 'Checked out', `<b>${fmtDT(r.completed_at)}</b>${r.actual_leaving_date ? ` · left on <b>${fmtD(r.actual_leaving_date)}</b>` : ''}`);
             const fee = Number(r.security_fee || 0);
             if (fee <= 0) add('skip', 'Security deposit', 'No deposit on record.');
             else if (r.refund_status === 'refunded') {
                 add('done', 'Security deposit returned',
-                    `<b>${money(r.refund_amount)}</b> in cash · ${fmtDT(r.refunded_at)}${r.refunded_by_name ? ` · by ${esc(r.refunded_by_name)}` : ''}${Number(r.deduction_amount) > 0 ? `<br>Deducted ${money(r.deduction_amount)}: ${esc(r.deduction_note || '')}` : ''}`);
-            } else add('now', 'Security deposit', `<b>${money(fee)}</b> is still to be handed back in cash.`);
+                    `<b>${money(r.refund_amount)}</b> returned · ${fmtDT(r.refunded_at)}${r.refunded_by_name ? ` · by ${esc(r.refunded_by_name)}` : ''}${Number(r.deduction_amount) > 0 ? `<br>Deducted ${money(r.deduction_amount)}: ${esc(r.deduction_note || '')}` : ''}`);
+            } else add('now', 'Security deposit', `<b>${money(fee)}</b> is still to be returned (cash, UPI, bank transfer or any other method).`);
         }
         return S;
     }
@@ -325,7 +325,7 @@ document.addEventListener('DOMContentLoaded', () => {
             `<li class="co-j ${s.state}"><span class="dot">${DOT[s.state] || ''}</span><div class="t">${esc(s.title)}</div><div class="d">${s.html}</div></li>`).join('')}</ol>`;
 
         if (needsRefund(r) && canDecide) {
-            html += `<div class="co-cash mt-3"><div class="small text-muted-soft">Hand back in cash</div><div class="amt">${money(fee)}</div><div class="small text-muted-soft">less any deduction you record when marking it returned.</div></div>`;
+            html += `<div class="co-cash mt-3"><div class="small text-muted-soft">Deposit to return (any method)</div><div class="amt">${money(fee)}</div><div class="small text-muted-soft">less any deduction you record when marking it returned.</div></div>`;
         }
         if (r.status === 'completed') html += `<div id="coDocs" class="mt-4"><h6 class="mb-2">Documents on file</h6><div class="small text-muted-soft">Loading…</div></div>`;
         $('coDetailBody').innerHTML = html;
@@ -439,7 +439,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <div class="form-text mb-3">Change it only if you agree a different day. The tenant can check out from this date.</div>
               <label class="form-label small">Note for the tenant <span class="text-muted-soft">(optional)</span></label>
               <textarea class="form-control" id="apNote" rows="2" maxlength="500" placeholder="e.g. Please return the room key at the office."></textarea>
-              <div class="small text-muted-soft mt-3">The tenant is notified. They complete the checkout themselves in the app, and the ${money(r.security_fee)} security deposit is handed back in cash afterwards.</div>`,
+              <div class="small text-muted-soft mt-3">The tenant is notified. They complete the checkout themselves in the app, and the ${money(r.security_fee)} security deposit is returned afterwards by any convenient method (cash, UPI, bank transfer, etc.).</div>`,
             onOk: async () => {
                 const date = $('apDate').value;
                 if (!date) throw new Error('Choose the leaving date.');
@@ -483,7 +483,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <label class="form-label small">What is the deduction for? <span class="text-danger">*</span></label>
                 <input type="text" class="form-control mb-2" id="rfNote" maxlength="255" placeholder="e.g. Checkout fee ₹500">
               </div>
-              <div class="co-cash"><div class="small text-muted-soft">Hand over in cash</div><div class="amt" id="rfOut">${money(fee)}</div></div>
+              <div class="co-cash"><div class="small text-muted-soft">Amount to return (any method)</div><div class="amt" id="rfOut">${money(fee)}</div></div>
               <div class="small text-muted-soft mt-3">Only mark this once the cash has actually been handed to the tenant. It cannot be undone.</div>`,
             onOk: async () => {
                 const ded = Number($('rfDed').value || 0);
@@ -598,7 +598,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('btnExport').addEventListener('click', () => {
         if (!rows.length) { showToast('Nothing to export for the current filters.', 'warning'); return; }
         const head = ['Tenant', 'Phone', 'Email', 'PG', 'Room', 'Arrival date', 'Requested on', 'Requested leaving date', 'Approved leaving date',
-            'Actual leaving date', 'Status', 'Initiated by', 'Decided by', 'Decision note', 'Security deposit', 'Deposit status', 'Deduction', 'Returned in cash'];
+            'Actual leaving date', 'Status', 'Initiated by', 'Decided by', 'Decision note', 'Security deposit', 'Deposit status', 'Deduction', 'Amount returned'];
         const lines = rows.map(r => [r.tenant_name, r.tenant_phone, r.tenant_email, r.pg_name, r.room_number, r.arrival_date,
             r.source === 'admin' ? '' : lkLocalISO(new Date(r.requested_at)), r.requested_leaving_date, r.approved_leaving_date, r.actual_leaving_date,
             (STATUS[r.status] || [r.status])[0], r.source, r.decided_by_name, r.decision_note, r.security_fee,

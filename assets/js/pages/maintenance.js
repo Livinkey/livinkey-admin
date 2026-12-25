@@ -98,7 +98,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         } catch (error) {
             const tbody = document.getElementById("maintenanceTbody");
-            if (tbody) tbody.innerHTML = `<tr><td colspan="13" class="text-center py-5 text-danger">Failed to load maintenance requests. Please try again.</td></tr>`;
+            if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="text-center py-5 text-danger">Failed to load maintenance requests. Please try again.</td></tr>`;
             showToast("Error loading maintenance: " + error.message, "danger");
         }
     }
@@ -121,31 +121,55 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("maintenanceEmpty").classList.add("d-none");
 
         const X = LKUI.esc;
-        tbody.innerHTML = filtered.map(m => `
+        tbody.innerHTML = filtered.map(m => {
+            const initials = String(m.tenant_name || '?').trim().split(/\s+/).slice(0, 2).map(w => w.charAt(0).toUpperCase()).join('');
+            const desc = String(m.description || '').trim();
+            return `
             <tr data-id="${X(m.id)}">
-                <td>${X(m.pg_name) || '—'}</td>
-                <td><span class="fw-semibold">${X(m.room_number) || '—'}</span></td>
-                <td>${X(m.tenant_name) || '—'}</td>
-                <td>${X(m.tenant_email) || '—'}</td>
-                <td><span class="chip chip-blue">${X(m.issue_type) || '—'}</span></td>
-                <td>${m.request_date ? formatDate(m.request_date) : '—'}</td>
-                <td>${m.service_date ? formatDate(m.service_date) : '—'}</td>
-                <td>${X(m.free_time) || '—'}</td>
-                <td>${X(m.description) || '—'}</td>
-                <td>
-                    ${m.image_url ? `<img src="${m.image_url}" alt="Issue" style="width:40px;height:30px;object-fit:cover;border-radius:4px;cursor:pointer;" onclick="window.previewImage('${m.id}')">` : "—"}
+                <td data-label="Tenant">
+                    <div class="person">
+                        <span class="avatar-circle" aria-hidden="true">${X(initials)}</span>
+                        <div class="person-body cell-stack">
+                            <span class="cs-main">${X(m.tenant_name) || '—'}</span>
+                            <span class="cs-sub ellip" title="${X(m.tenant_email || '')}"><i class="bi bi-envelope"></i> ${X(m.tenant_email) || '—'}</span>
+                            <span class="cs-sub"><i class="bi bi-telephone"></i> ${m.tenant_phone ? `<a class="text-reset" href="tel:${X(String(m.tenant_phone).replace(/[^\d+]/g, ''))}">${X(m.tenant_phone)}</a>` : '—'}</span>
+                        </div>
+                    </div>
                 </td>
-                <td>${getStatusBadge(m.status || 'pending')}${Number(m.is_overdue) ? '<span class="status-badge status-overdue" title="Service date has passed">Overdue</span>' : ''}</td>
-                <td class="text-end">
+                <td data-label="Stay"><div class="cell-stack">
+                    <span class="cs-main">${X(m.pg_name) || '—'}</span>
+                    <span class="cs-sub"><i class="bi bi-door-closed"></i> Room ${X(m.room_number) || '—'}</span>
+                </div></td>
+                <td data-label="Request"><div class="cell-stack mr-request">
+                    <div class="cell-chips"><span class="chip chip-blue">${X(m.issue_type) || '—'}</span></div>
+                    ${desc ? `<span class="mr-desc" title="${X(desc)}">${X(desc)}</span>` : '<span class="cs-sub">No description</span>'}
+                    ${desc.length > 90 ? '<button type="button" class="mr-more">Read more</button>' : ''}
+                    ${m.image_url ? `<button type="button" class="mr-photo" onclick="window.previewImage('${m.id}')"><img src="${m.image_url}" alt=""> View photo</button>` : ''}
+                </div></td>
+                <td data-label="Schedule"><dl class="mini-kv mb-0">
+                    <dt>Requested</dt><dd>${m.request_date ? formatDate(m.request_date) : '—'}</dd>
+                    <dt>Service</dt><dd>${m.service_date ? formatDate(m.service_date) : '—'}</dd>
+                    <dt>Free time</dt><dd>${X(m.free_time) || '—'}</dd>
+                </dl></td>
+                <td data-label="Status"><div class="cell-stack"><div class="cell-chips">${getStatusBadge(m.status || 'pending')}${Number(m.is_overdue) ? '<span class="status-badge status-overdue" title="Service date has passed">Overdue</span>' : ''}</div></div></td>
+                <td class="text-end col-actions" data-label="Actions">
                     <div class="d-flex gap-1 justify-content-end align-items-center">
                         ${getStatusActionButton(m)}
                         ${canDeleteMaintenance ? `<button class="btn-icon" title="Delete" onclick="window.deleteRequest('${m.id}')"><i class="bi bi-trash3"></i></button>` : ''}
                          ${canEditMaintenance ? `<button class="btn-icon" title="Forward details to a phone" aria-label="Forward details to a phone" onclick="window.forwardToWhatsApp('${m.id}')" style="color:#25D366;border-color:#25D366;"><i class="bi bi-whatsapp"></i></button>` : ''}
                     </div>
                 </td>
-            </tr>
-        `).join("");
+            </tr>`;
+        }).join("");
     }
+
+    // Expand / collapse a long description in place
+    document.getElementById("maintenanceTbody")?.addEventListener("click", (e) => {
+        const btn = e.target.closest(".mr-more");
+        if (!btn) return;
+        const open = btn.previousElementSibling.classList.toggle("open");
+        btn.textContent = open ? "Show less" : "Read more";
+    });
 
     // ---- filter events ----
     const maintSearch = LKSearch.bind($id("maintenanceSearch"), (value) => {

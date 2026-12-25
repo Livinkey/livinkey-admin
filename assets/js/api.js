@@ -258,7 +258,7 @@ async function _apiRequest(endpoint, method, data = null, isFormData = false) {
 
     // FIX: sessionStorage is the ONLY source of truth for the token.
     // No fallback to localStorage.
-    let token = sessionStorage.getItem('lk_token');
+    let token = localStorage.getItem('lk_token');
 
     const headers = {};
 
@@ -357,7 +357,7 @@ async function _apiRequest(endpoint, method, data = null, isFormData = false) {
 // Exchanges the session token for a 5-minute, GET-only token so the real
 // session token is never placed in a URL (history, logs, Referer headers).
 async function getDownloadToken() {
-    const session = sessionStorage.getItem('lk_token');
+    const session = localStorage.getItem('lk_token');
     if (!session) throw { status: 401, message: 'Please sign in again to continue.' };
     let res;
     try {
@@ -392,7 +392,7 @@ window.openAuthorizedUrl = async function (path) {
 // tenant agreements always open. The file is fetched with the normal session header and shown from a
 // local blob: URL, which also keeps the session token out of any URL.
 window.lkFetchDocumentBlob = async function (id) {
-    const session = sessionStorage.getItem('lk_token');
+    const session = localStorage.getItem('lk_token');
     if (!session) throw new Error('Please sign in again to continue.');
     let res;
     try {
@@ -1269,7 +1269,7 @@ window.API_CONFIG = API_CONFIG;
 // ============ RECEIPTS & STORIES ============
 // Authenticated binary download (PDF preview / save) without putting the session token in a URL.
 window.lkFetchBlob = async function (path, options = {}) {
-    const res = await fetch(`${API_CONFIG.baseURL}${path}`, Object.assign({ headers: { 'Authorization': `Bearer ${sessionStorage.getItem('lk_token') || ''}`, ...(options.headers || {}) }, credentials: 'include' }, options, { headers: { 'Authorization': `Bearer ${sessionStorage.getItem('lk_token') || ''}`, ...(options.headers || {}) } }));
+    const res = await fetch(`${API_CONFIG.baseURL}${path}`, Object.assign({ headers: { 'Authorization': `Bearer ${localStorage.getItem('lk_token') || ''}`, ...(options.headers || {}) }, credentials: 'include' }, options, { headers: { 'Authorization': `Bearer ${localStorage.getItem('lk_token') || ''}`, ...(options.headers || {}) } }));
     if (!res.ok) { let m = 'Could not load the file.'; try { m = (await res.json()).message || m; } catch (e) {} throw { status: res.status, message: m }; }
     return res.blob();
 };
@@ -1366,22 +1366,31 @@ const Auth = {
     // FIX: sessionStorage is the ONLY source of truth.
     // No fallback to localStorage.
     getToken: () => {
-        return sessionStorage.getItem('lk_token');
+        const token = localStorage.getItem('lk_token');
+        // A temporary "change your password" token is only usable while that step is open.
+        try {
+            const body = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+            if (body.must_change_password && !sessionStorage.getItem('lk_change_password_pending')) {
+                localStorage.removeItem('lk_token');
+                return null;
+            }
+        } catch (_) { /* no token, or not readable: the server decides */ }
+        return token;
     },
     
     setToken: (token) => {
-        sessionStorage.setItem('lk_token', token);
+        localStorage.setItem('lk_token', token);
         // Do NOT write to localStorage
     },
     
     getTokenFromStorage: () => {
         // FIX: Only sessionStorage - no fallback
-        return sessionStorage.getItem('lk_token');
+        return localStorage.getItem('lk_token');
     },
     
     getSession: () => {
         try {
-            const session = sessionStorage.getItem('lk_session');
+            const session = localStorage.getItem('lk_session');
             return session ? JSON.parse(session) : null;
         } catch {
             return null;
@@ -1393,35 +1402,47 @@ const Auth = {
             ...user,
             permissions: user?.permissions || {}
         };
-        sessionStorage.setItem('lk_session', JSON.stringify(userData));
+        localStorage.setItem('lk_session', JSON.stringify(userData));
         // Do NOT write to localStorage
     },
     
     // FIX: Clear sessionStorage only (the real session)
     clear: () => {
-        sessionStorage.removeItem('lk_token');
-        sessionStorage.removeItem('lk_session');
+        localStorage.removeItem('lk_token');
+        localStorage.removeItem('lk_session');
         sessionStorage.removeItem('lk_login_pending');
         sessionStorage.removeItem('lk_reset_pending');
         sessionStorage.removeItem('lk_change_password_pending');
     },
     
-    // FIX: Separate method for localStorage cleanup (legacy tokens only)
+    // Removes the saved sign-in (only for a real session end or a manual log out).
     clearLocalStorage: () => {
         localStorage.removeItem('lk_token');
         localStorage.removeItem('lk_session');
     },
-    
-    // FIX: Clear both (for logout and hard reset)
+
     clearAll: () => {
         Auth.clear();
         Auth.clearLocalStorage();
     },
-    
-    isAuthenticated: () => {
-        // FIX: sessionStorage is the ONLY check
-        return !!sessionStorage.getItem('lk_token');
+
+    isAuthenticated: () => !!Auth.getToken(),
+
+    // Re-creates the saved sign-in from the secure cookie (e.g. after Safari has
+    // wiped website storage because the panel was not opened for a while).
+    restore: async () => {
+        try {
+            const res = await fetch(`${API_CONFIG.baseURL}/auth/restore`, { credentials: 'include' });
+            const data = await res.json();
+            if (!res.ok || !data.token) return false;
+            Auth.setToken(data.token);
+            Auth.setSession(data.user);
+            return true;
+        } catch (_) {
+            return false;
+        }
     },
+
     
     // FIX: Verify session with the backend
     verifySession: async () => {
@@ -1429,36 +1450,21 @@ const Auth = {
         if (!token) return false;
         
         try {
-            // Try the dedicated validate endpoint first
-            const res = await API.auth.validateToken();
-            if (res.success) {
-                return true;
-            } else {
-                Auth.clear();
-                return false;
-            }
+            await API.auth.validateToken();
         } catch (error) {
-            // Maintenance says nothing about the session: keep the admin signed in, on the maintenance screen.
-            if (error && error.status === 503) return true;
-            // Fallback: try /admins/dashboard
-            try {
-                const res = await API.admins.dashboard();
-                if (res.success) {
-                    return true;
-                } else {
-                    Auth.clear();
-                    return false;
-                }
-            } catch (fallbackError) {
-                if (fallbackError && fallbackError.status === 503) return true;
-                Auth.clear();
-                return false;
-            }
+            // Only the server can end a session (expired, password reset, account disabled):
+            // apiRequest has already cleared it in that case. Offline, a sleeping server or
+            // maintenance must never log the admin out.
         }
+        return !!Auth.getToken();
     },
-    
-    logout: () => {
+
+    // Manual log out: the only way, besides expiry, that the sign-in is removed.
+    logout: async () => {
         Auth.clearAll();
+        try {
+            await fetch(`${API_CONFIG.baseURL}/auth/logout`, { method: 'POST', credentials: 'include', keepalive: true });
+        } catch (_) { /* offline: the local sign-in is already gone */ }
         window.location.href = 'index.html';
     },
     

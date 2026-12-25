@@ -65,9 +65,13 @@ function prefetchOnIntent(root) {
     root.addEventListener('touchstart', go, { capture: true, passive: true });
 }
 
+// Logging out in one tab signs out the other open tabs too.
+window.addEventListener('storage', (e) => {
+    if (e.key === 'lk_token' && !e.newValue) window.location.replace('index.html');
+});
+
 function renderLayout(activeKey, pageTitle, pageSub) {
     if (!Auth.isAuthenticated()) {
-        if (localStorage.getItem('lk_token')) Auth.clearLocalStorage();
         window.location.replace('index.html');
         return;
     }
