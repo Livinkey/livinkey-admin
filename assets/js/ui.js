@@ -609,6 +609,79 @@
     })();
 
 
+    // ------------------------------------------------------------ floating menus
+    /**
+     * Every dropdown outside the top bar / sidebar opens in the browser's top layer, so tables, cards and modals
+     * can never clip it or be pushed around by it. The menu stays where it is in the DOM, so click handlers still work.
+     */
+    (function floatingMenus() {
+        const GAP = 6, EDGE = 8;
+        let open = null; // { toggle, menu }
+
+        function place() {
+            if (!open) return;
+            const { toggle, menu } = open;
+            if (!toggle.isConnected) return release(); // the table was re-rendered
+            const b = toggle.getBoundingClientRect();
+            const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+            const bar = !toggle.closest('.modal') && document.querySelector('.topbar');
+            const minTop = Math.max(EDGE, bar ? bar.getBoundingClientRect().bottom + EDGE : EDGE);
+
+            // button scrolled out of sight (page or table): close instead of leaving an orphan menu
+            const box = toggle.closest('.table-responsive, .modal-body');
+            const r = box && box.getBoundingClientRect();
+            if (b.bottom < minTop || b.top > vh || (r && (b.right < r.left || b.left > r.right || b.bottom < r.top || b.top > r.bottom))) {
+                const dd = window.bootstrap && bootstrap.Dropdown.getInstance(toggle);
+                if (dd) dd.hide();
+                return;
+            }
+
+            menu.style.removeProperty('--lk-maxh');
+            const w = menu.offsetWidth, h = menu.scrollHeight + 2;
+            const below = vh - b.bottom - GAP - EDGE, above = b.top - GAP - minTop;
+            const up = h > below && above > below;
+            const height = Math.min(h, Math.max(120, up ? above : below));
+            const end = menu.classList.contains('dropdown-menu-end');
+            const left = Math.min(Math.max(EDGE, end ? b.right - w : b.left), Math.max(EDGE, vw - w - EDGE));
+
+            menu.style.setProperty('--lk-maxh', height + 'px');
+            menu.style.setProperty('--lk-left', Math.round(left) + 'px');
+            menu.style.setProperty('--lk-top', Math.round(up ? b.top - GAP - height : b.bottom + GAP) + 'px');
+        }
+
+        function release() {
+            if (!open) return;
+            const { menu } = open;
+            open = null;
+            window.removeEventListener('scroll', place, true);
+            window.removeEventListener('resize', place);
+            if (menu.hasAttribute('popover')) {
+                try { menu.hidePopover(); } catch (e) { /* already closed */ }
+                menu.removeAttribute('popover');
+            }
+            menu.classList.remove('lk-float');
+        }
+
+        document.addEventListener('shown.bs.dropdown', (e) => {
+            const toggle = e.target.closest('[data-bs-toggle="dropdown"]') || e.target;
+            if (toggle.closest('.topbar, .sidebar, .navbar')) return;
+            const menu = toggle.parentElement && toggle.parentElement.querySelector(':scope > .dropdown-menu');
+            if (!menu) return;
+            release();
+            open = { toggle, menu };
+            menu.classList.add('lk-float');
+            if (menu.showPopover) {
+                menu.setAttribute('popover', 'manual');
+                try { menu.showPopover(); } catch (err) { menu.removeAttribute('popover'); }
+            }
+            place();
+            window.addEventListener('scroll', place, true);
+            window.addEventListener('resize', place);
+        });
+        document.addEventListener('hide.bs.dropdown', release);
+    })();
+
+
     // ------------------------------------------------------------ row actions
     /**
      * LKUI.actions([{ key, icon, label, tone, primary, href, attrs, divider }])

@@ -1645,8 +1645,12 @@ html[data-theme="dark"]{
   table.lk-stack.lk-stack td.col-actions .lk-acts .lk-act-more{width:46px; flex:0 0 46px; height:42px;}
   table.lk-stack.lk-stack td.col-actions .lk-acts .lk-act-more .lk-act-label{display:none;}
 }
-/* keep dropdown menus above sticky headers and inside scroll containers */
-@media (min-width:768px){ .table-responsive:has(.dropdown-menu.show){overflow:visible;} }
+/* Menus inside tables/cards float above the page (positioned by ui.js "floating menus").
+   Never change the table's overflow while a menu is open: it resets the sideways scroll and breaks the layout.
+   !important here deliberately beats the inline styles Bootstrap's Popper writes. */
+.dropdown-menu.lk-float{position:fixed!important; top:var(--lk-top,0)!important; left:var(--lk-left,0)!important; right:auto!important; bottom:auto!important;
+  transform:none!important; margin:0!important; width:max-content; height:max-content; max-width:calc(100vw - 16px); max-height:var(--lk-maxh,80vh);
+  overflow-y:auto; overscroll-behavior:contain; z-index:1065;}
 .lk-act-menu .btn-icon .lk-menu-label{font-size:.86rem; font-weight:550;}
 .lk-acts > .btn-icon .lk-menu-label{display:none;}
 
