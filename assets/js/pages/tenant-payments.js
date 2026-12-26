@@ -95,6 +95,15 @@
         ${w.source === 'stored_only' ? '<div class="small mt-2 text-warning-emphasis"><i class="bi bi-info-circle me-1"></i>This paid-till date was set earlier and is not backed by a payment record below. Record the payment to make the history complete.</div>' : ''}
         <div class="small text-muted-soft mt-2"><i class="bi bi-shield-check me-1"></i>The paid period is worked out from the payments below. Editing a tenant never changes a payment.</div></div>`;
 
+        const room = st.data.room;
+        if (room) {
+            h += `<div class="alert alert-light border small mb-3"><div class="fw-semibold mb-1"><i class="bi bi-people me-1"></i>Shared room${room.room_number ? ` ${X(room.room_number)}` : ''} · ${room.occupants.length} tenants</div>
+                ${room.occupants.map((o) => `<div class="d-flex justify-content-between gap-3"><span>${X(o.full_name)}</span><span class="text-muted-soft">Rent ${money(o.rent)} · ${o.paid_till ? `paid till ${dmy(o.paid_till)}` : 'no payment yet'}</span></div>`).join('')}</div>`;
+        }
+        (st.data.open_bills || []).forEach((b) => {
+            h += `<div class="alert alert-warning py-2 small mb-2"><i class="bi bi-receipt me-1"></i><strong>Unpaid ${b.shared ? 'shared room ' : ''}bill:</strong> ${money(b.due)} due for ${dmy(b.period_from)} → ${dmy(b.period_till)}. Collect it from the Bills module.</div>`;
+        });
+
         (warnings || []).forEach((x) => {
             h += `<div class="alert alert-warning py-2 small mb-2"><i class="bi bi-exclamation-triangle me-1"></i><strong>Possible duplicate:</strong> ${X(x.message)} ${canVoid() ? 'Use “Void” on the wrong one.' : ''}</div>`;
         });
@@ -117,7 +126,7 @@
                     <td${sty}>${p.paid_from ? `${dmy(p.paid_from)} → ${dmy(p.paid_till)}` : '—'}</td>
                     <td${sty}>${money(p.amount)}</td>
                     <td>${p.payment_date ? X(formatDate(p.payment_date)) : '—'}</td>
-                    <td><div>${X(p.label)}</div>${p.recorded_by ? `<div class="small text-muted-soft">by ${X(p.recorded_by)}</div>` : ''}${p.notes ? `<div class="small text-muted-soft">${X(p.notes)}</div>` : ''}</td>
+                    <td><div>${X(p.label)}</div>${p.shared ? `<div class="small"><span class="chip chip-gray"><i class="bi bi-people"></i> Shared room</span></div><div class="small text-muted-soft">${X(p.shared_with)}${p.paid_by ? ` · paid by ${X(p.paid_by)}` : ''}</div>` : ''}${p.recorded_by ? `<div class="small text-muted-soft">by ${X(p.recorded_by)}</div>` : ''}${p.notes ? `<div class="small text-muted-soft">${X(p.notes)}</div>` : ''}</td>
                     <td>${voided ? `<span class="chip chip-gray">Voided</span><div class="small text-muted-soft">${X(p.void_reason || '')}</div>` : '<span class="chip chip-green">Verified</span>'}</td>
                     <td class="text-end text-nowrap">${acts.join(' ')}</td></tr>`;
             });
@@ -140,7 +149,7 @@
         const s = st.data.suggested || {};
         st.view = 'form';
         st.form = mode === 'record'
-            ? { mode, requestId: newRequestId(), amount: s.amount || st.data.tenant.rent || '', paid_from: s.paid_from || '', paid_till: s.paid_till || '', received_on: todayISO(), notes: '', notify: true, tillTouched: false }
+            ? { mode, scope: 'self', requestId: newRequestId(), amount: s.amount || st.data.tenant.rent || '', paid_from: s.paid_from || '', paid_till: s.paid_till || '', received_on: todayISO(), notes: '', notify: true, tillTouched: false }
             : { mode, payment, amount: payment.amount, paid_from: payment.paid_from || '', paid_till: payment.paid_till || '', received_on: '', notes: payment.notes || '', reason: '', tillTouched: true };
         render();
     }
@@ -148,6 +157,7 @@
     function renderForm() {
         const f = st.form;
         const isRecord = f.mode === 'record';
+        const payment = f.payment;
         document.getElementById('tpBody').innerHTML = `
             <div class="mb-3">
                 <h6 class="mb-1"><i class="bi ${isRecord ? 'bi-plus-circle' : 'bi-pencil-square'} me-2"></i>${isRecord ? 'Record a new rent payment' : 'Correct this payment'}</h6>
@@ -155,8 +165,9 @@
                     ? 'Adds a NEW payment. Existing payments are not changed. The tenant’s paid period moves forward automatically.'
                     : 'Fixes a payment you recorded by mistake (wrong amount or dates). The old values are kept in the audit trail together with your reason.'}</div>
             </div>
+            ${isRecord ? scopePicker() : payment && payment.shared ? `<div class="alert alert-info py-2 small"><i class="bi bi-people me-1"></i>Shared room payment. This correction applies to ${X(payment.shared_with)}.</div>` : ''}
             <div class="row g-3">
-                <div class="col-md-4"><label class="form-label">Amount received (₹) <span class="text-danger">*</span></label>
+                <div class="col-md-4" id="tpAmountCol"><label class="form-label">Amount received (₹) <span class="text-danger">*</span></label>
                     <input type="number" min="1" step="0.01" class="form-control" id="tpAmount" value="${X(f.amount)}"></div>
                 <div class="col-md-4"><label class="form-label">Paid from <span class="text-danger">*</span></label>
                     <input type="date" class="form-control" id="tpFrom" value="${X(f.paid_from)}"></div>
@@ -180,6 +191,55 @@
         from.addEventListener('change', () => { if (!f.tillTouched) till.value = suggestTill(from.value); });
         document.getElementById('tpBack').onclick = () => { st.view = 'list'; st.form = null; render(); };
         document.getElementById('tpSave').onclick = () => submitForm();
+        wireScope();
+    }
+
+    // Shared room: who is this money for?
+    function scopePicker() {
+        const room = st.data.room;
+        if (!room) return '';
+        const me = st.data.tenant;
+        const option = (value, title, desc) => `<div class="col-md-4"><label class="border rounded-3 p-3 h-100 d-flex gap-2 align-items-start" style="cursor:pointer">
+            <input class="form-check-input flex-shrink-0 mt-1" type="radio" name="tpScope" value="${value}" ${value === 'self' ? 'checked' : ''}>
+            <span><span class="fw-semibold d-block">${title}</span><span class="small text-muted-soft">${desc}</span></span></label></div>`;
+        return `<div class="mb-3"><div class="form-label">Who is this payment for? <span class="small text-muted-soft">(shared room, ${room.occupants.length} tenants)</span></div>
+            <div class="row g-2">
+                ${option('self', 'This tenant only', `${X(me.full_name)} paid their own rent.`)}
+                ${option('split', 'Split by roommate', 'A separate payment for each roommate who paid.')}
+                ${option('room', 'Whole room', 'One shared payment, room rent counted once. Covers everyone.')}
+            </div>
+            <div class="mt-2 d-none" id="tpShares">
+                ${room.occupants.map((o) => `<div class="d-flex flex-wrap align-items-center gap-2 border-bottom py-2">
+                    <label class="form-check flex-grow-1 mb-0"><input class="form-check-input" type="checkbox" data-share="${X(o.id)}" checked> <span class="fw-semibold">${X(o.full_name)}</span>
+                        <span class="small text-muted-soft d-block">${o.paid_till ? `Paid till ${dmy(o.paid_till)}` : 'No payment yet'}</span></label>
+                    <input type="number" min="1" step="0.01" class="form-control" style="max-width:160px" data-share-amount="${X(o.id)}" value="${X(o.rent || '')}" aria-label="Amount for ${X(o.full_name)}">
+                </div>`).join('')}
+                <div class="text-end fw-semibold pt-2" id="tpSharesTotal"></div>
+            </div></div>`;
+    }
+
+    function readShares() {
+        return [...document.querySelectorAll('[data-share]')].filter((c) => c.checked)
+            .map((c) => ({ tenant_id: Number(c.dataset.share), amount: Number(document.querySelector(`[data-share-amount="${c.dataset.share}"]`).value) }));
+    }
+
+    function wireScope() {
+        const f = st.form;
+        const room = st.data.room;
+        if (f.mode !== 'record' || !room) return;
+        const total = () => { document.getElementById('tpSharesTotal').textContent = `Total received: ${money(readShares().reduce((s, x) => s + (x.amount || 0), 0))}`; };
+        document.getElementById('tpShares').addEventListener('input', total);
+        total();
+        document.querySelectorAll('input[name="tpScope"]').forEach((radio) => radio.addEventListener('change', () => {
+            f.scope = radio.value;
+            const s = (f.scope === 'room' ? room.suggested : st.data.suggested) || {};
+            document.getElementById('tpShares').classList.toggle('d-none', f.scope !== 'split');
+            document.getElementById('tpAmountCol').classList.toggle('d-none', f.scope === 'split');
+            document.getElementById('tpAmount').value = s.amount || '';
+            document.getElementById('tpFrom').value = s.paid_from || '';
+            document.getElementById('tpTill').value = s.paid_till || '';
+            f.tillTouched = false;
+        }));
     }
 
     function readForm() {
@@ -191,7 +251,12 @@
             received_on: document.getElementById('tpReceived').value || undefined,
             notes: document.getElementById('tpNotes').value
         };
-        if (f.mode === 'record') { body.request_id = f.requestId; body.notify_tenant = document.getElementById('tpNotify').checked; }
+        if (f.mode === 'record') {
+            body.request_id = f.requestId;
+            body.notify_tenant = document.getElementById('tpNotify').checked;
+            body.scope = f.scope;
+            if (f.scope === 'split') body.shares = readShares();
+        }
         else body.reason = document.getElementById('tpReason').value.trim();
         return body;
     }
@@ -203,7 +268,10 @@
         const f = st.form;
         const body = readForm();
         document.getElementById('tpError').classList.add('d-none');
-        if (!(Number(body.amount) > 0)) return formError('Enter the amount received.');
+        if (body.scope === 'split') {
+            if (!body.shares.length) return formError('Select at least one roommate.');
+            if (body.shares.some((s) => !(s.amount > 0))) return formError('Enter an amount for every selected roommate.');
+        } else if (!(Number(body.amount) > 0)) return formError('Enter the amount received.');
         if (!body.paid_from || !body.paid_till) return formError('Enter both the Paid from and Paid till dates.');
         if (body.paid_till < body.paid_from) return formError('Paid till must be on or after Paid from.');
         if (f.mode === 'correct' && body.reason.length < 3) return formError('Please enter the reason for the correction.');
@@ -237,7 +305,7 @@
         if (!p || !st) return;
         const reason = await LKUI.prompt({
             title: 'Void this payment?', icon: 'bi-x-octagon', tone: 'danger', multiline: true, required: true, confirmText: 'Void payment',
-            body: `${money(p.amount)} for ${dmy(p.paid_from)} → ${dmy(p.paid_till)} will be reversed: removed from revenue, from the tenant’s history and from the paid period. The record stays in the audit trail.`,
+            body: `${money(p.amount)} for ${dmy(p.paid_from)} → ${dmy(p.paid_till)} will be reversed: removed from revenue, from the tenant’s history and from the paid period. The record stays in the audit trail.${p.shared ? ` This is a shared room payment, so it is reversed for ${p.shared_with}.` : ''}`,
             label: 'Reason (required)', placeholder: 'e.g. Entered for the wrong tenant / money was not received'
         });
         if (!reason) return;
@@ -267,6 +335,7 @@
                 </div>
                 ${last.length ? `<ul class="small text-muted-soft mb-2 ps-3">${last.map((p) => `<li>${money(p.amount)} · ${dmy(p.paid_from)} → ${dmy(p.paid_till)}</li>`).join('')}</ul>` : '<div class="small text-muted-soft mb-2">No payments recorded yet.</div>'}
                 <div class="small mb-2"><i class="bi bi-shield-check me-1"></i>Saving this form <strong>does not create or change any payment</strong>. To correct or void a past payment, use <em>Rent payments</em> in the tenant’s action menu.</div>
+                ${d.room ? '<div class="small text-muted-soft mb-2"><i class="bi bi-people me-1"></i>Shared room: the option below records for this tenant only. For roommates or the whole room, use <em>Rent payments</em>.</div>' : ''}
                 ${d.tenant.is_active ? `<div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="epRecord"><label class="form-check-label" for="epRecord">Also record a <strong>new</strong> rent payment now</label></div>
                 <div class="row g-2 d-none" id="epFields">
                     <div class="col-md-3"><label class="form-label small">Amount (₹)</label><input type="number" min="1" step="0.01" class="form-control" id="epAmount" value="${X(s.amount || d.tenant.rent || '')}"></div>

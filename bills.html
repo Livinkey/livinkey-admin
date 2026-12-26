@@ -487,7 +487,7 @@
 <!-- CUSTOM MESSAGE MODAL -->
 <!-- ============================================ -->
 <div class="modal fade" id="customMessageModal" tabindex="-1">
-  <div class="modal-dialog modal-dialog-centered">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title">Send Custom Message</h5>
@@ -496,7 +496,26 @@
       <div class="modal-body">
         <form id="customMessageForm">
           <input type="hidden" id="messageBillId">
+          <div class="alert alert-light border small py-2 d-none" id="messageRecipients"></div>
           
+          <fieldset class="mb-3">
+            <legend class="form-label fs-6 mb-2">Send via</legend>
+            <div class="d-grid gap-2">
+              <label class="border rounded-3 p-3 d-flex gap-3 align-items-start" style="cursor:pointer">
+                <input class="form-check-input flex-shrink-0 mt-1" type="radio" name="messageChannel" value="both" checked>
+                <span><span class="fw-semibold d-block"><i class="bi bi-broadcast me-1"></i>App + WhatsApp <span class="chip chip-green ms-1">Recommended</span></span><span class="small text-muted-soft">In-app notification, and WhatsApp with email as backup.</span></span>
+              </label>
+              <label class="border rounded-3 p-3 d-flex gap-3 align-items-start" style="cursor:pointer">
+                <input class="form-check-input flex-shrink-0 mt-1" type="radio" name="messageChannel" value="app">
+                <span><span class="fw-semibold d-block"><i class="bi bi-phone me-1"></i>App only</span><span class="small text-muted-soft">A notification inside the Livinkey tenant app.</span></span>
+              </label>
+              <label class="border rounded-3 p-3 d-flex gap-3 align-items-start" style="cursor:pointer">
+                <input class="form-check-input flex-shrink-0 mt-1" type="radio" name="messageChannel" value="external">
+                <span><span class="fw-semibold d-block"><i class="bi bi-whatsapp me-1"></i>WhatsApp only</span><span class="small text-muted-soft">Email is used only if WhatsApp cannot deliver.</span></span>
+              </label>
+            </div>
+          </fieldset>
+
           <div class="mb-3">
             <label class="form-label">Subject</label>
             <input type="text" class="form-control" id="messageSubject" placeholder="Message subject" required>
@@ -865,10 +884,10 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
 <script src="assets/js/ui.js?v=20261227"></script>
-<script src="assets/js/api.js?v=20261226"></script>
+<script src="assets/js/api.js?v=20261228"></script>
 <script src="assets/js/auth.js?v=20261226"></script>
 <script src="assets/js/layout.js?v=20261226"></script>
-<script src="assets/js/pages/bills.js?v=20261226"></script>
+<script src="assets/js/pages/bills.js?v=20261228"></script>
 <script src="assets/js/pages/bills-electricity.js?v=20261223"></script>
 </body>
 </html>

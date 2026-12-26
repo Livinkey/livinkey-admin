@@ -781,8 +781,9 @@ const API = {
             }
             return apiRequest(`/bills/${id}/payment`, 'POST', data);
         },
-        sendCustomMessage: (id, subject, message, file) => {
+        sendCustomMessage: (id, subject, message, file, channel = 'both') => {
             const formData = new FormData();
+            formData.append('channel', channel);
             formData.append('subject', subject);
             formData.append('message', message);
             if (file) formData.append('adminQr', file);

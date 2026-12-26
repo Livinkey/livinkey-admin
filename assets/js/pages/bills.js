@@ -1147,7 +1147,22 @@ document.addEventListener("DOMContentLoaded", () => {
         messageFile = null;
         document.getElementById("messageAttachmentStatus").textContent = "No file attached";
         messageModal.show();
+        showMessageRecipients(billId);
     };
+
+    async function showMessageRecipients(billId) {
+        const box = document.getElementById("messageRecipients");
+        if (!box) return;
+        box.classList.add("d-none");
+        try {
+            const bill = (await API.bills.getById(billId)).data;
+            if (document.getElementById("messageBillId").value !== String(billId)) return;
+            const members = bill.group_members || [];
+            const names = members.length ? members.map(m => m.full_name || m.tenant_name).filter(Boolean) : [bill.tenant_name];
+            box.innerHTML = `<i class="bi bi-people me-1"></i><strong>To:</strong> ${lkEsc(names.join(", "))}${members.length > 1 ? " (shared room bill, every roommate receives it)" : ""}`;
+            box.classList.remove("d-none");
+        } catch (_) { /* the recipient line is informational only */ }
+    }
 
     document.getElementById("messageAttachBtn")?.addEventListener("click", () => {
         document.getElementById("messageAttachInput").click();
@@ -1180,7 +1195,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
-            const res = await API.bills.sendCustomMessage(billId, subject, message, messageFile);
+            const channel = document.querySelector('input[name="messageChannel"]:checked')?.value || "both";
+            const res = await API.bills.sendCustomMessage(billId, subject, message, messageFile, channel);
 
             if (res.success) {
                 showToast(res.message || "Custom message sent successfully.", res.data?.delivered === false ? "warning" : "success");
