@@ -104,7 +104,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function billSearchValues(b) {
         return [b.tenant_name, b.tenant_email, b.tenant_phone, b.pg_name, b.room_number,
                 b.billing_month, monthLabel(b.billing_month), monthLabel(b.billing_month, true),
-                String(b.status || "").replace(/_/g, " "), b.total_amount, b.due_amount, b.paid_amount];
+                String(b.status || "").replace(/_/g, " "), b.total_amount, b.fine_amount, b.due_amount, b.paid_amount];
     }
 
     const BILL_TABS = [
@@ -409,6 +409,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <th>PG</th>
                 <th>Room</th>
                 <th>Total Amount</th>
+                <th class="text-danger" style="color:var(--danger)">Fine</th>
                 <th>Paid</th>
                 <th>Due</th>
                 <th>Tenant Outstanding</th>
@@ -427,9 +428,10 @@ document.addEventListener("DOMContentLoaded", () => {
                     <td>${lkEsc(b.pg_name || '—')}</td>
                     <td>${lkEsc(b.room_number || '—')}</td>
                     <td>${fmtINR(b.total_amount || 0)}</td>
+                    <td>${parseFloat(b.fine_amount) > 0 ? `<span class="fw-semibold text-danger">${fmtINR(b.fine_amount)}</span>` : '<span class="text-muted-soft">—</span>'}</td>
                     <td>${fmtINR(b.paid_amount || 0)}</td>
                     <td>${fmtINR((b.due_amount || 0) > 0 ? b.due_amount : 0)}</td>
-                    <td class="fw-semibold">${fmtINR((b.tenant_outstanding_amount || 0) > 0 ? b.tenant_outstanding_amount : 0)}</td>
+                    <td class="fw-semibold">${fmtINR((b.tenant_outstanding_amount || 0) > 0 ? b.tenant_outstanding_amount : 0)}${parseFloat(b.tenant_outstanding_fine) > 0 ? `<div class="small fw-normal text-danger text-nowrap">incl. ${fmtINR(b.tenant_outstanding_fine)} fine</div>` : ''}</td>
                     <td>${getStatusBadge(b.status)}</td>
                     <td>${b.valid_until ? formatDate(b.valid_until) : '—'}</td>
                     <td class="text-end">
