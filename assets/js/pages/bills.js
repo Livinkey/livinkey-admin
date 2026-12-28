@@ -406,8 +406,8 @@ document.addEventListener("DOMContentLoaded", () => {
             <thead><tr>
                 <th>Tenant</th>
                 <th>Stay</th>
-                <th>Bill Amount</th>
-                <th>Total Outstanding</th>
+                <th>Bill Breakdown</th>
+                <th>Tenant Outstanding</th>
                 <th>Status</th>
                 <th class="text-end">Actions</th>
             </tr></thead>
@@ -429,11 +429,12 @@ document.addEventListener("DOMContentLoaded", () => {
                         <span class="cs-sub"><i class="bi bi-door-closed"></i> Room ${lkEsc(b.room_number || '—')}</span>
                         <span class="cs-sub"><i class="bi bi-calendar3"></i> ${lkEsc(b.billing_month || '—')}</span>
                     </div></td>
-                    <td data-label="Bill Amount"><dl class="mini-kv mb-0">
+                    <td data-label="Bill Breakdown"><dl class="mini-kv mb-0">
                         <dt>Total</dt><dd>${fmtINR(b.total_amount || 0)}</dd>
-                        <dt>Paid</dt><dd>${fmtINR(b.paid_amount || 0)}</dd>
-                        <dt>Due</dt><dd>${fmtINR((b.due_amount || 0) > 0 ? b.due_amount : 0)}</dd>
-                        <dt>Fine</dt><dd>${parseFloat(b.fine_amount) > 0 ? `<span class="text-danger">${fmtINR(b.fine_amount)}</span>` : '—'}</dd>
+                        <dt>Paid</dt><dd class="text-success">${fmtINR(b.paid_amount || 0)}</dd>
+                        <dt>Due (without fine)</dt><dd>${fmtINR(Math.max((parseFloat(b.total_amount) || 0) - (parseFloat(b.paid_amount) || 0), 0))}</dd>
+                        <dt>Fine</dt><dd>${(Math.max((parseFloat(b.due_amount) || 0) - Math.max((parseFloat(b.total_amount) || 0) - (parseFloat(b.paid_amount) || 0), 0), 0)) > 0 ? `<span class="text-danger">${fmtINR(Math.max((parseFloat(b.due_amount) || 0) - Math.max((parseFloat(b.total_amount) || 0) - (parseFloat(b.paid_amount) || 0), 0), 0))}</span>` : '—'}</dd>
+                        <dt><strong>Total due</strong></dt><dd><strong class="${(parseFloat(b.due_amount) || 0) > 0 ? 'text-danger' : 'text-success'}">${fmtINR(Math.max(parseFloat(b.due_amount) || 0, 0))}</strong></dd>
                     </dl></td>
                     <td data-label="Total Outstanding"><div class="cell-stack">
                         <span class="cs-main">${fmtINR((b.tenant_outstanding_amount || 0) > 0 ? b.tenant_outstanding_amount : 0)}</span>
@@ -1431,6 +1432,31 @@ document.addEventListener("DOMContentLoaded", () => {
         const count = document.getElementById("billTenantCount");
         if (count) count.textContent = `${ids.size} selected`;
         updateBillModeNotice?.();
+        renderSelectedTenantOutstanding();
+    }
+
+    function renderSelectedTenantOutstanding() {
+        const panel = document.getElementById("billTenantOutstanding");
+        if (!panel) return;
+        const ids = new Set(getBillSelectedTenantIds());
+        const selected = billEligibleTenants.filter(t => ids.has(String(t.id)));
+        const owing = selected.filter(t => (parseFloat(t.outstanding_amount) || 0) > 0);
+        if (!owing.length) {
+            panel.classList.add("d-none");
+            panel.innerHTML = "";
+            return;
+        }
+        panel.classList.remove("d-none");
+        panel.innerHTML = `
+          <div class="d-flex align-items-start gap-2">
+            <i class="bi bi-exclamation-triangle-fill text-warning mt-1"></i>
+            <div class="flex-grow-1">
+              <div class="fw-semibold">Outstanding balance found for ${owing.length} selected tenant${owing.length === 1 ? "" : "s"}</div>
+              <div class="small text-muted-soft">Existing unpaid bills will remain separate. Review the balances below before creating this bill.</div>
+              <div class="small mt-2">Outstanding balances are shown per tenant below. Shared group bills may be associated with more than one tenant, so balances are not combined into a potentially misleading total.</div>
+              <div class="mt-2 small">${owing.map(t => `<div class="d-flex justify-content-between gap-3 py-1 border-top"><span>${lkEsc(t.full_name || "Tenant")}</span><strong class="text-danger">${fmtINR(t.outstanding_amount || 0)} <span class="text-muted-soft fw-normal">(${fmtINR(Math.max((parseFloat(t.outstanding_amount) || 0) - (parseFloat(t.outstanding_fine_amount) || 0), 0))} + ${fmtINR(t.outstanding_fine_amount || 0)} fine)</span></strong></div>`).join("")}</div>
+            </div>
+          </div>`;
     }
 
     function renderBillTenantList() {
@@ -1462,6 +1488,8 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         list.innerHTML = eligible.map(t => {
             const last = t.last_billing_month ? `Last billed ${t.last_billing_month}` : "Never billed";
+            const outstanding = parseFloat(t.outstanding_amount) || 0;
+            const outstandingFine = parseFloat(t.outstanding_fine_amount) || 0;
             return `
               <label class="d-flex align-items-center gap-2 p-2 rounded-2 bill-tenant-option" style="cursor:pointer;">
                 <input class="form-check-input mt-0" type="checkbox" name="billTenantChoice"
@@ -1469,6 +1497,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <span class="flex-grow-1">
                   <span class="fw-semibold">${lkEsc(t.full_name || "Tenant")}</span>
                   <span class="text-muted-soft small d-block">${lkEsc(t.pg_name || "PG")} · Room ${lkEsc(t.room_number || "—")} · ${last}</span>
+                  ${outstanding > 0 ? `<span class="small d-block text-danger mt-1"><i class="bi bi-exclamation-circle me-1"></i>Outstanding ${fmtINR(outstanding)} · Without fine ${fmtINR(Math.max(outstanding - outstandingFine, 0))} · Fine ${fmtINR(outstandingFine)}</span>` : `<span class="small d-block text-success mt-1"><i class="bi bi-check-circle me-1"></i>No outstanding bill</span>`}
                 </span>
               </label>`;
         }).join("");
