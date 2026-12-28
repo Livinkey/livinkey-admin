@@ -520,7 +520,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function setFieldValue(entry, key, value) {
         const [label, sel] = AUTOFILL_FIELDS[key];
-        const el = entry.querySelector(sel);
+        const el = fieldFor(entry, sel);
         if (!el) return { ok: false };
         const current = (el.value || '').trim();
         if (key === 'residency') {
@@ -538,6 +538,8 @@ document.addEventListener("DOMContentLoaded", () => {
         el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); mark(el);
         return { ok: true };
     }
+    // Stay dates live in the shared Stay & payment block unless this tenant has their own.
+    const fieldFor = (entry, sel) => OWN_STAY_FIELDS.includes(sel) ? stayField(entry, sel) : entry.querySelector(sel);
     function mark(el) {
         el.classList.add('lk-autofilled');
         el.addEventListener('input', () => el.classList.remove('lk-autofilled'), { once: true });
@@ -558,7 +560,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const want = res === 'international' ? ['full_name', 'gender', 'nationality', 'phone', 'international_phone', 'cform', 'arrival_date', 'period_of_stay']
             : res === 'national' ? ['full_name', 'gender', 'phone', 'aadhaar']
             : ['residency', 'full_name', 'gender', 'phone'];
-        return want.filter(k => { const el = entry.querySelector(AUTOFILL_FIELDS[k][1]); return el && !(el.value || '').trim(); });
+        return want.filter(k => { const el = fieldFor(entry, AUTOFILL_FIELDS[k][1]); return el && !(el.value || '').trim(); });
     }
 
     // Reads one or MANY documents (photos / PDFs) one after another. Every document only
@@ -1287,31 +1289,30 @@ document.addEventListener("DOMContentLoaded", () => {
     /** Refresh each tenant's suggested share (never overwrites an amount the admin typed). */
     function refreshRoomShares() {
         const n = sharersAfterSave();
-        document.querySelectorAll('.tenant-entry').forEach(entry => {
-            const rent = Number(entry.querySelector('.tenant-rent')?.value) || 0;
-            const share = (v) => v ? (Math.floor(v * 100 / n) / 100).toString() : '';
-            const collected = entry.querySelector('.tenant-collected');
-            if (collected && !collected.dataset.touched) collected.value = share(rent);
-            const note = entry.querySelector('.tenant-room-note');
-            if (note) note.innerHTML = `<i class="bi bi-people me-1"></i>Rent and security are the room's and apply to everyone in it; the security is not charged per person. ${n > 1 ? `Shared by ${n}: a split bill charges <strong>${fmtINR(rent / n)}</strong> rent each.` : 'Only one person: the bill charges the full room rent.'}`;
-        });
+        const shared = sharedStay();
+        if (!shared) return;
+        const rent = Number(shared.querySelector('.tenant-rent')?.value) || 0;
+        const share = rent ? (Math.floor(rent * 100 / n) / 100).toString() : '';
+        document.querySelectorAll('#tenantEntriesContainer .tenant-collected').forEach(c => { if (!c.dataset.touched) c.value = share; });
+        const note = shared.querySelector('.tenant-room-note');
+        if (note) note.innerHTML = `<i class="bi bi-people me-1"></i>Rent and security are the room's and apply to everyone in it; the security is not charged per person. ${n > 1 ? `Shared by ${n}: a split bill charges <strong>${fmtINR(rent / n)}</strong> rent each.` : 'Only one person: the bill charges the full room rent.'}`;
     }
 
     /** Copy the selected room's saved rent & security into every tenant form. */
     function fillRoomTerms() {
         const info = roomInfo[document.getElementById("tRoom")?.value];
         if (!info) return;
-        document.querySelectorAll('.tenant-entry').forEach(entry => {
-            const rent = entry.querySelector('.tenant-rent');
-            const security = entry.querySelector('.tenant-security-fee');
-            if (rent) rent.value = info.rent || '';
-            if (security) {
-                security.value = info.security ?? '';
-                security.readOnly = false;
-                const help = entry.querySelector('.tenant-security-help');
-                if (help) help.textContent = 'One amount for the whole room. Paid once, returned once at checkout.';
-            }
-        });
+        const shared = sharedStay();
+        if (!shared) return;
+        const rent = shared.querySelector('.tenant-rent');
+        const security = shared.querySelector('.tenant-security-fee');
+        if (rent) rent.value = info.rent || '';
+        if (security) {
+            security.value = info.security ?? '';
+            security.readOnly = false;
+            const help = shared.querySelector('.tenant-security-help');
+            if (help) help.textContent = 'One amount for the whole room. Paid once, returned once at checkout.';
+        }
         refreshRoomShares();
     }
 
@@ -1513,31 +1514,70 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // "Rent was collected at move-in" toggles the paid-from / paid-till fields (add mode only).
     document.getElementById("tenantEntriesContainer")?.addEventListener("change", function (ev) {
+        const toggle = ev.target.closest && ev.target.closest(".tenant-own-toggle");
+        if (toggle) {
+            const entry = toggle.closest(".tenant-entry");
+            const own = entry.querySelector(".tenant-own-stay");
+            if (toggle.checked) {
+                // Start from the shared values, so only what differs needs changing.
+                OWN_STAY_FIELDS.forEach(sel => {
+                    const from = sharedStay().querySelector(sel), to = own.querySelector(sel);
+                    if (from.type === 'checkbox') { to.checked = from.checked; to.dispatchEvent(new Event('change', { bubbles: true })); }
+                    else { to.value = from.value; to.dataset.touched = from.dataset.touched || ''; }
+                });
+            }
+            own.classList.toggle("d-none", !toggle.checked);
+            return;
+        }
         const box = ev.target.closest && ev.target.closest(".tenant-rent-collected");
         if (!box) return;
-        const entry = box.closest(".tenant-entry");
+        const entry = box.closest(".stay-block");
         entry.querySelector(".tenant-paid-fields")?.classList.toggle("d-none", !box.checked);
         entry.querySelector(".tenant-paid-off")?.classList.toggle("d-none", box.checked);
     });
 
+    // Rent, security and due day belong to the room. These may differ for one tenant when needed.
+    const OWN_STAY_FIELDS = ['.tenant-period-of-stay', '.tenant-arrival-date', '.tenant-rent-collected', '.tenant-collected', '.tenant-paid-from', '.tenant-paid-till'];
+
+    const sharedStay = () => document.getElementById("sharedStay");
+    const hasOwnStay = (entry) => !!entry?.querySelector('.tenant-own-toggle')?.checked;
+
+    /** The field that applies to this tenant: their own when "different" is ticked, else the shared one. */
+    function stayField(entry, sel) {
+        const own = hasOwnStay(entry) && OWN_STAY_FIELDS.includes(sel);
+        return (own ? entry.querySelector('.tenant-own-stay') : sharedStay())?.querySelector(sel) || null;
+    }
+
+    /** Headings and hints that depend on how many tenants are being added. */
+    function refreshStayLayout() {
+        const entries = document.querySelectorAll('.tenant-entry');
+        const shared = sharedStay();
+        if (!shared) return;
+        const many = entries.length > 1;
+        const set = (sel, text) => { const el = shared.querySelector(sel); if (el) el.textContent = text; };
+        set('.stay-scope', many ? `Fill once. Applies to all ${entries.length} tenants.` : '');
+        set('.tenant-collected-label', many ? 'Rent collected from each tenant (₹)' : 'Rent collected (₹)');
+        set('.tenant-collected-hint', many ? '(records one rent payment per tenant)' : '(records one rent payment)');
+        entries.forEach((entry, idx) => {
+            entry.querySelector('.tenant-entry-number').textContent = `Tenant #${idx + 1}`;
+            entry.querySelector('.btn-remove-tenant').classList.toggle('d-none', !many);
+            const toggle = entry.querySelector('.tenant-own-toggle');
+            if (!many) toggle.checked = false;
+            entry.querySelector('.tenant-own-wrap').classList.toggle('d-none', !many);
+            entry.querySelector('.tenant-own-stay').classList.toggle('d-none', !toggle.checked);
+        });
+    }
+
     function generateTenantEntries(num) {
         const container = document.getElementById("tenantEntriesContainer");
-        container.innerHTML = "";
-        for (let i = 0; i < num; i++) {
-            container.innerHTML += `
-            <div class="tenant-entry" data-index="${i}">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <div class="tenant-entry-number">Tenant #${i + 1}</div>
-                    <button type="button" class="btn-remove-tenant" onclick="removeTenantEntry(this)"><i class="bi bi-x-circle me-1"></i>Remove</button>
-                </div>
+        const monthOptions = `<option value="">Select months...</option>${Array.from({length: 12}, (_, m) => `<option value="${m + 1}">${m + 1} Month${m === 0 ? '' : 's'}</option>`).join('')}`;
+        container.innerHTML = `
+            <div class="stay-shared stay-block" id="sharedStay">
                 <div class="row g-3">
-                    <div class="col-12"><div class="fs-sub"><i class="bi bi-wallet2"></i>Stay &amp; payment</div></div>
+                    <div class="col-12"><div class="fs-sub"><i class="bi bi-wallet2"></i>Stay &amp; payment<span class="stay-scope ms-auto text-muted-soft fw-normal small"></span></div></div>
                     <div class="col-md-3">
                         <label class="form-label">Period of stay <span class="text-danger">*</span></label>
-                        <select class="form-select tenant-period-of-stay" required>
-                            <option value="">Select months...</option>
-                            ${Array.from({length: 12}, (_, i) => `<option value="${i + 1}">${i + 1} Month${i === 0 ? '' : 's'}</option>`).join('')}
-                        </select>
+                        <select class="form-select tenant-period-of-stay" required>${monthOptions}</select>
                     </div>
                     <div class="col-md-3">
                         <label class="form-label">Room rent (₹ / month)</label>
@@ -1561,12 +1601,12 @@ document.addEventListener("DOMContentLoaded", () => {
                     <div class="col-12"><div class="form-text tenant-room-note"></div></div>
                     <div class="col-12 tenant-pay-add">
                         <div class="form-check mb-2">
-                            <input class="form-check-input tenant-rent-collected" type="checkbox" id="rentCollected${i}" checked>
-                            <label class="form-check-label" for="rentCollected${i}">Rent was collected at move-in <span class="text-muted-soft">(records one rent payment)</span></label>
+                            <input class="form-check-input tenant-rent-collected" type="checkbox" id="rentCollectedShared" checked>
+                            <label class="form-check-label" for="rentCollectedShared">Rent was collected at move-in <span class="text-muted-soft"><span class="tenant-collected-hint">(records one rent payment)</span></span></label>
                         </div>
                         <div class="row g-3 tenant-paid-fields">
                             <div class="col-md-4">
-                                <label class="form-label">Rent collected from this tenant (₹)</label>
+                                <label class="form-label"><span class="tenant-collected-label">Rent collected (₹)</span></label>
                                 <input type="number" min="0" step="0.01" class="form-control tenant-collected">
                             </div>
                             <div class="col-md-4">
@@ -1581,8 +1621,16 @@ document.addEventListener("DOMContentLoaded", () => {
                         <div class="form-text tenant-paid-off d-none"><i class="bi bi-info-circle me-1"></i>No payment will be recorded. You can record the rent later from <strong>Rent payments</strong>.</div>
                     </div>
                     <div class="col-12 tenant-pay-edit d-none"><div class="section-card py-2 px-3 tenant-pay-panel"></div></div>
-
-
+                </div>
+            </div>`;
+        for (let i = 0; i < num; i++) {
+            container.innerHTML += `
+            <div class="tenant-entry" data-index="${i}">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <div class="tenant-entry-number">Tenant #${i + 1}</div>
+                    <button type="button" class="btn-remove-tenant" onclick="removeTenantEntry(this)"><i class="bi bi-x-circle me-1"></i>Remove</button>
+                </div>
+                <div class="row g-3">
                     <div class="col-12"><div class="fs-sub"><i class="bi bi-person"></i>Personal details</div></div>
                     <div class="col-md-6">
                         <label class="form-label">Full name <span class="text-danger">*</span></label>
@@ -1673,9 +1721,50 @@ document.addEventListener("DOMContentLoaded", () => {
                             <input type="file" class="d-none doc-file-input" accept="image/*,.pdf" multiple>
                         </div>
                     </div>
+                    <div class="col-12 tenant-own-wrap">
+                        <div class="form-check">
+                            <input class="form-check-input tenant-own-toggle" type="checkbox" id="ownStay${i}">
+                            <label class="form-check-label" for="ownStay${i}">Different stay dates or rent payment for this tenant</label>
+                        </div>
+                    </div>
+                    <div class="col-12 tenant-own-stay stay-block d-none">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label">Period of stay <span class="text-danger">*</span></label>
+                                <select class="form-select tenant-period-of-stay">${monthOptions}</select>
+                            </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Arrival date</label>
+                        <input type="date" class="form-control tenant-arrival-date">
+                    </div>
+                            <div class="col-12">
+                        <div class="form-check mb-2">
+                            <input class="form-check-input tenant-rent-collected" type="checkbox" id="rentCollectedOwn${i}" checked>
+                            <label class="form-check-label" for="rentCollectedOwn${i}">Rent was collected at move-in <span class="text-muted-soft">(records one rent payment)</span></label>
+                        </div>
+                        <div class="row g-3 tenant-paid-fields">
+                            <div class="col-md-4">
+                                <label class="form-label">Rent collected from this tenant (₹)</label>
+                                <input type="number" min="0" step="0.01" class="form-control tenant-collected">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Paid from</label>
+                                <input type="date" class="form-control tenant-paid-from">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Paid till</label>
+                                <input type="date" class="form-control tenant-paid-till">
+                            </div>
+                        </div>
+                        <div class="form-text tenant-paid-off d-none"><i class="bi bi-info-circle me-1"></i>No payment will be recorded. You can record the rent later from <strong>Rent payments</strong>.</div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>`;
         }
+
+        refreshStayLayout();
 
         container.querySelectorAll('.tenant-entry').forEach(entry => {
             initTenantEntryDropdowns(entry);
@@ -1739,9 +1828,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const entry = btn.closest('.tenant-entry');
         if (entry && document.querySelectorAll('.tenant-entry').length > 1) {
             entry.remove();
-            document.querySelectorAll('.tenant-entry').forEach((el, idx) => {
-                el.querySelector('.tenant-entry-number').textContent = `Tenant #${idx + 1}`;
-            });
+            refreshStayLayout();
             refreshRoomShares();
         } else {
             showToast("At least one tenant is required.", "warning");
@@ -1813,7 +1900,10 @@ document.addEventListener("DOMContentLoaded", () => {
             let valid = true;
             const entriesData = [];
 
+            const shared = sharedStay();
             entries.forEach((entry, idx) => {
+                if (!valid) return; // one clear message at a time
+                const where = hasOwnStay(entry) ? `for Tenant #${idx + 1}` : 'in Stay & payment';
                 const name = entry.querySelector('.tenant-name').value.trim();
                 const email = entry.querySelector('.tenant-email').value.trim();
                 const nationality = entry.querySelector('.tenant-nationality').value.trim();
@@ -1823,15 +1913,15 @@ document.addEventListener("DOMContentLoaded", () => {
                 const internationalPhone = entry.querySelector('.tenant-international-phone')?.value.trim() || '';
                 const parentPhone = entry.querySelector('.tenant-parent-phone')?.value.trim() || '';
                 const gender = entry.querySelector('.tenant-gender').value;
-                const periodOfStay = parseInt(entry.querySelector('.tenant-period-of-stay').value, 10) || 0;
-                const rent = parseFloat(entry.querySelector('.tenant-rent').value) || 0;
-                const securityFee = parseFloat(entry.querySelector('.tenant-security-fee').value) || 0;
-                const collected = entry.querySelector('.tenant-collected')?.value ?? '';
-                const paymentDate = parseInt(entry.querySelector('.tenant-payment-date').value) || 1;
-                const arrivalDate = entry.querySelector('.tenant-arrival-date').value;
-                const rentCollected = entry.querySelector('.tenant-rent-collected') ? entry.querySelector('.tenant-rent-collected').checked : true;
-                const paidFrom = rentCollected ? entry.querySelector('.tenant-paid-from').value : '';
-                const paidTill = rentCollected ? entry.querySelector('.tenant-paid-till').value : '';
+                const periodOfStay = parseInt(stayField(entry, '.tenant-period-of-stay').value, 10) || 0;
+                const rent = parseFloat(shared.querySelector('.tenant-rent').value) || 0;
+                const securityFee = parseFloat(shared.querySelector('.tenant-security-fee').value) || 0;
+                const collected = stayField(entry, '.tenant-collected')?.value ?? '';
+                const paymentDate = parseInt(shared.querySelector('.tenant-payment-date').value) || 1;
+                const arrivalDate = stayField(entry, '.tenant-arrival-date').value;
+                const rentCollected = stayField(entry, '.tenant-rent-collected')?.checked ?? true;
+                const paidFrom = rentCollected ? stayField(entry, '.tenant-paid-from').value : '';
+                const paidTill = rentCollected ? stayField(entry, '.tenant-paid-till').value : '';
                 const aadhaarId = entry.querySelector('.tenant-aadhaar')?.value || '';
                 const fatherAadhaarId = entry.querySelector('.tenant-parent-aadhaar')?.value || '';
                 const cFormNumber = entry.querySelector('.tenant-cform')?.value || '';
@@ -1855,36 +1945,41 @@ document.addEventListener("DOMContentLoaded", () => {
                     return;
                 }
 
-                if (!name || !email || !arrivalDate) {
+                if (!arrivalDate) {
+                    valid = false;
+                    showToast(`Please enter the Arrival date ${where}.`, "warning");
+                    return;
+                }
+                if (!name || !email) {
                     valid = false;
                     showToast(`Please fill all required fields for Tenant #${idx + 1}.`, "warning");
                     return;
                 }
                 if (periodOfStay < 1 || periodOfStay > 12) {
                     valid = false;
-                    showToast(`Please select a valid period of stay (1-12 months) for Tenant #${idx + 1}.`, "warning");
+                    showToast(`Please select a valid period of stay (1-12 months) ${where}.`, "warning");
                     return;
                 }
                 if (rent <= 0) {
                     valid = false;
-                    showToast(`Please enter valid rent for Tenant #${idx + 1}.`, "warning");
+                    showToast(`Please enter a valid Room rent in Stay & payment.`, "warning");
                     return;
                 }
                 if (!editMode && rentCollected && !(Number(collected) > 0)) {
                     valid = false;
-                    showToast(`Enter the rent collected from Tenant #${idx + 1}, or untick "Rent was collected at move-in".`, "warning");
+                    showToast(`Enter the rent collected ${where}, or untick "Rent was collected at move-in".`, "warning");
                     return;
                 }
                 // Move-in rent is only validated when creating (editing never touches payments).
                 if (!editMode && rentCollected) {
                     if (!paidFrom || !paidTill) {
                         valid = false;
-                        showToast(`Enter Paid from and Paid till for Tenant #${idx + 1}, or untick "Rent was collected at move-in".`, "warning");
+                        showToast(`Enter Paid from and Paid till ${where}, or untick "Rent was collected at move-in".`, "warning");
                         return;
                     }
                     if (paidTill < paidFrom) {
                         valid = false;
-                        showToast(`Paid till must be on or after Paid from for Tenant #${idx + 1}.`, "warning");
+                        showToast(`Paid till must be on or after Paid from ${where}.`, "warning");
                         return;
                     }
                 }
@@ -2143,7 +2238,8 @@ document.addEventListener("DOMContentLoaded", () => {
             generateTenantEntries(1);
 
             const entry = document.querySelector('.tenant-entry');
-            if (entry) {
+            const stay = sharedStay();
+            if (entry && stay) {
                 const nameInput = entry.querySelector('.tenant-name');
                 if (nameInput) nameInput.value = t.full_name || '';
 
@@ -2181,36 +2277,36 @@ document.addEventListener("DOMContentLoaded", () => {
                 const genderSelect = entry.querySelector('.tenant-gender');
                 if (genderSelect) genderSelect.value = t.gender || 'male';
 
-                const periodInput = entry.querySelector('.tenant-period-of-stay');
+                const periodInput = stay.querySelector('.tenant-period-of-stay');
                 if (periodInput) periodInput.value = t.period_of_stay || '';
 
                 editOriginalRoom = t.room_number || null;
                 const terms = roomInfo[t.room_number];
-                const rentInput = entry.querySelector('.tenant-rent');
+                const rentInput = stay.querySelector('.tenant-rent');
                 if (rentInput) rentInput.value = terms?.rent || t.rent || 0;
 
-                const securityInput = entry.querySelector('.tenant-security-fee');
+                const securityInput = stay.querySelector('.tenant-security-fee');
                 if (securityInput) {
                     securityInput.value = t.security_fee ?? terms?.security ?? 0;
                     if (securityReturned(t)) {
                         securityInput.readOnly = true;
-                        entry.querySelector('.tenant-security-help').textContent = 'Already returned for this room.';
+                        stay.querySelector('.tenant-security-help').textContent = 'Already returned for this room.';
                     }
                 }
 
                 refreshRoomShares();
 
-                const paymentDateInput = entry.querySelector('.tenant-payment-date');
+                const paymentDateInput = stay.querySelector('.tenant-payment-date');
                 if (paymentDateInput) paymentDateInput.value = t.payment_date || 1;
 
-                const arrivalInput = entry.querySelector('.tenant-arrival-date');
+                const arrivalInput = stay.querySelector('.tenant-arrival-date');
                 if (arrivalInput) {
                     arrivalInput.value = toDateInputValue(t.arrival_date);
                 }
 
                 // Edit mode: no paid-from / paid-till inputs. Payments live in their own panel / manager.
-                entry.querySelector('.tenant-pay-add')?.classList.add('d-none');
-                const payEdit = entry.querySelector('.tenant-pay-edit');
+                stay.querySelector('.tenant-pay-add')?.classList.add('d-none');
+                const payEdit = stay.querySelector('.tenant-pay-edit');
                 if (payEdit) {
                     payEdit.classList.remove('d-none');
                     if (window.TenantPayments) TenantPayments.mountEditPanel(payEdit.querySelector('.tenant-pay-panel'), id);

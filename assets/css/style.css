@@ -1374,6 +1374,8 @@ a.kpi:hover{border-color:var(--lk-green); box-shadow:var(--shadow); color:inheri
 }
 @media (max-width:575px){ .kpi{padding:.85rem .9rem;} .kpi .k-val{font-size:1.3rem;} .kpi .k-top{font-size:.72rem;} .hero-strip{padding:1.1rem;} .hero-strip h1{font-size:1.3rem;} }
 .tenant-entry .tenant-entry-number{color:var(--lk-green-darker)!important;}
+.stay-shared{border:1px solid var(--lk-green); border-radius:var(--r); padding:1rem 1.1rem; margin-bottom:1rem; background:var(--surface-2);}
+.tenant-own-stay{border-left:3px solid var(--lk-green); }
 .tenant-fields-container{border:0!important; padding:0!important; background:none!important;}
 
 /* Document auto-fill */
