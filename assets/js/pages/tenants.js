@@ -1084,7 +1084,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     <span class="cs-sub">${stayBits || '—'}</span>
                     <span class="cs-sub">${t.arrival_date ? `Arrived ${arrivalDate}` : ''}${t.payment_date ? `${t.arrival_date ? ' · ' : ''}Rent due day ${X(t.payment_date)}` : ''}</span>
                 </div></td>
-                <td data-label="Rent &amp; deposit"><dl class="mini-kv mb-0"><dt>Room rent</dt><dd>${fmtINR(t.rent || 0)}</dd><dt>Deposit</dt><dd>${fmtINR(t.security_deposit ?? t.security_fee ?? 0)}</dd></dl></td>
+                <td data-label="Rent &amp; security"><dl class="mini-kv mb-0"><dt>Room rent</dt><dd>${fmtINR(t.rent || 0)}</dd><dt>Room security</dt><dd>${fmtINR(t.security_fee || 0)}${securityReturned(t) ? ' <span class="text-muted-soft">(returned)</span>' : ''}</dd></dl></td>
                 <td data-label="Status"><div class="cell-stack"><div class="cell-chips"><span class="chip ${statusChip}">${statusLabel}</span>${agree}${efrroChip}</div></div></td>
                 <td data-label="App"><div class="cell-stack"><div class="cell-chips">${appChip}</div><span class="cs-sub">${LKUI.seen(t._last_app_activity, { never: 'No app activity' })}</span></div></td>
                 <td class="text-end col-actions" data-label="Actions" data-lk-acts="1">${LKUI.actions(acts)}</td>
@@ -1267,6 +1267,9 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    // The server keeps security_deposit = what is still held, so 0 with a fee on record means returned.
+    const securityReturned = (t) => Number(t.security_fee) > 0 && t.security_deposit !== null && t.security_deposit !== undefined && Number(t.security_deposit) === 0;
+
     // ---- Rent & security belong to the room ----
     let editOriginalRoom = null; // room the edited tenant already lives in
 
@@ -1286,14 +1289,11 @@ document.addEventListener("DOMContentLoaded", () => {
         const n = sharersAfterSave();
         document.querySelectorAll('.tenant-entry').forEach(entry => {
             const rent = Number(entry.querySelector('.tenant-rent')?.value) || 0;
-            const security = Number(entry.querySelector('.tenant-security-fee')?.value) || 0;
             const share = (v) => v ? (Math.floor(v * 100 / n) / 100).toString() : '';
             const collected = entry.querySelector('.tenant-collected');
             if (collected && !collected.dataset.touched) collected.value = share(rent);
-            const deposit = entry.querySelector('.tenant-deposit');
-            if (deposit && !deposit.dataset.touched) deposit.value = share(security);
             const note = entry.querySelector('.tenant-room-note');
-            if (note) note.innerHTML = `<i class="bi bi-people me-1"></i>Rent and security are the room's and apply to everyone in it. ${n > 1 ? `Shared by ${n}: a split bill charges <strong>${fmtINR(rent / n)}</strong> rent each.` : 'Only one person: the bill charges the full room rent.'}`;
+            if (note) note.innerHTML = `<i class="bi bi-people me-1"></i>Rent and security are the room's and apply to everyone in it; the security is not charged per person. ${n > 1 ? `Shared by ${n}: a split bill charges <strong>${fmtINR(rent / n)}</strong> rent each.` : 'Only one person: the bill charges the full room rent.'}`;
         });
     }
 
@@ -1305,7 +1305,12 @@ document.addEventListener("DOMContentLoaded", () => {
             const rent = entry.querySelector('.tenant-rent');
             const security = entry.querySelector('.tenant-security-fee');
             if (rent) rent.value = info.rent || '';
-            if (security) security.value = info.security ?? '';
+            if (security) {
+                security.value = info.security ?? '';
+                security.readOnly = false;
+                const help = entry.querySelector('.tenant-security-help');
+                if (help) help.textContent = 'One amount for the whole room. Paid once, returned once at checkout.';
+            }
         });
         refreshRoomShares();
     }
@@ -1321,7 +1326,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 refreshRoomShares();
             }
         }
-        if (el.classList.contains('tenant-collected') || el.classList.contains('tenant-deposit')) el.dataset.touched = el.value === '' ? '' : '1';
+        if (el.classList.contains('tenant-collected')) el.dataset.touched = el.value === '' ? '' : '1';
     });
 
     // Admin can raise (or lower, never below the people already living there) the number of tenants a room allows.
@@ -1542,7 +1547,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     <div class="col-md-3">
                         <label class="form-label">Room security (₹)</label>
                         <input type="number" min="0" class="form-control tenant-security-fee" placeholder="5000">
-                        <div class="form-text">For the whole room</div>
+                        <div class="form-text tenant-security-help">One amount for the whole room. Paid once, returned once at checkout.</div>
                     </div>
                     <div class="col-md-3">
                         <label class="form-label">Rent due day</label>
@@ -1552,11 +1557,6 @@ document.addEventListener("DOMContentLoaded", () => {
                     <div class="col-md-4">
                         <label class="form-label">Arrival date</label>
                         <input type="date" class="form-control tenant-arrival-date">
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label">This tenant's deposit (₹)</label>
-                        <input type="number" min="0" step="0.01" class="form-control tenant-deposit">
-                        <div class="form-text">Actually paid by this tenant. Refunded at checkout.</div>
                     </div>
                     <div class="col-12"><div class="form-text tenant-room-note"></div></div>
                     <div class="col-12 tenant-pay-add">
@@ -1826,7 +1826,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 const periodOfStay = parseInt(entry.querySelector('.tenant-period-of-stay').value, 10) || 0;
                 const rent = parseFloat(entry.querySelector('.tenant-rent').value) || 0;
                 const securityFee = parseFloat(entry.querySelector('.tenant-security-fee').value) || 0;
-                const deposit = entry.querySelector('.tenant-deposit')?.value ?? '';
                 const collected = entry.querySelector('.tenant-collected')?.value ?? '';
                 const paymentDate = parseInt(entry.querySelector('.tenant-payment-date').value) || 1;
                 const arrivalDate = entry.querySelector('.tenant-arrival-date').value;
@@ -1907,7 +1906,6 @@ document.addEventListener("DOMContentLoaded", () => {
                     efrro_till: efrroTill || null,
                     rent: rent,
                     security_fee: securityFee,
-                    security_deposit: deposit,
                     rent_collected_amount: collected,
                     payment_date: paymentDate,
                     rent_collected: rentCollected,
@@ -1945,7 +1943,6 @@ document.addEventListener("DOMContentLoaded", () => {
                     efrro_till: data.efrro_till,
                     rent: data.rent,
                     security_fee: data.security_fee,
-                    security_deposit: data.security_deposit,
                     payment_date: data.payment_date,
                     arrival_date: data.arrival_date,
                     period_of_stay: data.period_of_stay,
@@ -2014,7 +2011,6 @@ document.addEventListener("DOMContentLoaded", () => {
                     efrro_till: data.efrro_till,
                     rent: data.rent,
                     security_fee: data.security_fee,
-                    security_deposit: data.security_deposit,
                     rent_collected_amount: data.rent_collected_amount,
                     payment_date: data.payment_date,
                     rent_collected: data.rent_collected,
@@ -2194,10 +2190,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (rentInput) rentInput.value = terms?.rent || t.rent || 0;
 
                 const securityInput = entry.querySelector('.tenant-security-fee');
-                if (securityInput) securityInput.value = terms?.security ?? t.security_fee ?? 0;
+                if (securityInput) {
+                    securityInput.value = t.security_fee ?? terms?.security ?? 0;
+                    if (securityReturned(t)) {
+                        securityInput.readOnly = true;
+                        entry.querySelector('.tenant-security-help').textContent = 'Already returned for this room.';
+                    }
+                }
 
-                const depositInput = entry.querySelector('.tenant-deposit');
-                if (depositInput) { depositInput.value = t.security_deposit ?? t.security_fee ?? 0; depositInput.dataset.touched = '1'; }
                 refreshRoomShares();
 
                 const paymentDateInput = entry.querySelector('.tenant-payment-date');
@@ -2332,7 +2332,7 @@ document.addEventListener("DOMContentLoaded", () => {
                  <input type="date" class="form-control" id="checkoutDateInput" value="${lkLocalISO(new Date())}">
                  <label class="form-label mt-2">Reason <span class="text-danger">*</span></label>
                  <textarea class="form-control" id="archiveReasonInput" rows="2" placeholder="Why is this tenant being checked out by an admin?"></textarea>
-                 <p class="small text-muted mt-2 mb-0">Admin override: use this only when the tenant cannot check out in the app. The tenant moves to <strong>Checkouts</strong> (history and documents are kept) and the deposit return is tracked there.</p>
+                 <p class="small text-muted mt-2 mb-0">Admin override: use this only when the tenant cannot check out in the app. The tenant moves to <strong>Checkouts</strong> (history and documents are kept) and the return of the room security is tracked there.</p>
                </div>`
             : `<div class="mt-3 text-start">
                  <label class="form-label">Archive reason (optional)</label>
@@ -2724,8 +2724,8 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById('tenantsExportBtn')?.addEventListener('click', () => {
         const rows = window.__tenantsShown || allTenants || [];
         if (!rows.length) { LKUI.toast('There are no tenants to export.', 'warning'); return; }
-        const head = ['Name', 'Email', 'Phone', 'PG', 'Room', 'Period of stay (months)', 'Agreement', 'Room rent', 'Room security', 'Deposit paid', 'Nationality', 'Gender', 'Payment day', 'Arrival date', 'e-FRRO till', 'Bill status', 'Last seen in app'];
-        const out = [head].concat(rows.map(t => [t.full_name, t.email, ((t.country_code || '') + ' ' + (t.phone || '')).trim(), t.pg_name, t.room_number, t.period_of_stay, t.agreement_status, t.rent, t.security_fee, t.security_deposit ?? t.security_fee, t.nationality, t.gender, t.payment_date, t.arrival_date ? formatDate(t.arrival_date) : '', t.efrro_till ? formatDate(t.efrro_till) : '', String(t.bill_status || '').replace(/_/g, ' '), t._last_app_activity ? formatDateTime(t._last_app_activity) : '']));
+        const head = ['Name', 'Email', 'Phone', 'PG', 'Room', 'Period of stay (months)', 'Agreement', 'Room rent', 'Room security (shared)', 'Security returned', 'Nationality', 'Gender', 'Payment day', 'Arrival date', 'e-FRRO till', 'Bill status', 'Last seen in app'];
+        const out = [head].concat(rows.map(t => [t.full_name, t.email, ((t.country_code || '') + ' ' + (t.phone || '')).trim(), t.pg_name, t.room_number, t.period_of_stay, t.agreement_status, t.rent, t.security_fee, securityReturned(t) ? 'Yes' : 'No', t.nationality, t.gender, t.payment_date, t.arrival_date ? formatDate(t.arrival_date) : '', t.efrro_till ? formatDate(t.efrro_till) : '', String(t.bill_status || '').replace(/_/g, ' '), t._last_app_activity ? formatDateTime(t._last_app_activity) : '']));
         LKUI.downloadCSV(out, `tenants-${new Date().toISOString().slice(0, 10)}.csv`);
         LKUI.toast(`Exported ${rows.length} tenant${rows.length === 1 ? '' : 's'}`, 'success');
     });
@@ -2794,7 +2794,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 vrow('Aadhaar ID', vx(t.aadhaar_id)) + vrow('Father Aadhaar ID', vx(t.father_aadhaar_id)) + vrow('Added on', vdt(t.created_at)) + vrow('Added by', vx(t.created_by_name)));
             html += vsec('Stay & rent', 'bi-house-door',
                 vrow('PG', vx(t.pg_name)) + vrow('Room', vx(t.room_number)) + vrow('Room capacity', vx(t.capacity)) +
-                vrow('Room rent', fmtINR(t.rent || 0)) + vrow('Room security', fmtINR(t.security_fee || 0)) + vrow('Deposit paid by tenant', fmtINR(t.security_deposit ?? t.security_fee ?? 0)) + vrow('Payment day', t.payment_date ? 'Day ' + vx(t.payment_date) : '—') +
+                vrow('Room rent', fmtINR(t.rent || 0)) + vrow('Room security (whole room)', fmtINR(t.security_fee || 0) + (securityReturned(t) ? ' (returned)' : '')) + vrow('Payment day', t.payment_date ? 'Day ' + vx(t.payment_date) : '—') +
                 vrow('Arrival date', vdate(t.arrival_date)) + vrow('Period of stay', t.period_of_stay ? `${vx(t.period_of_stay)} month(s)` : '—') +
                 vrow('Paid from', vdate(t.paid_from)) + vrow('Paid till', vdate(t.paid_till)) +
                 vrow('Vehicle', Number(t.has_vehicle) === 1 ? vx(t.vehicle_number || 'Yes') : 'No') +

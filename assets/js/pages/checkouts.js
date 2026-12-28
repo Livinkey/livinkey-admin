@@ -61,19 +61,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function depositCell(r) {
         const fee = Number(r.security_fee || 0);
+        const viaRoommate = paidViaRoommate(r);
+        if (viaRoommate || (fee <= 0 && r.security_returned_to && ['pending', 'approved'].includes(r.status))) {
+            return `<div><span class="chip chip-green">Returned</span></div><div class="small text-muted-soft mt-1">with the room${r.security_returned_to ? ` · paid to ${esc(r.security_returned_to)}` : ''}</div>`;
+        }
         if (fee <= 0) return '<span class="text-muted-soft">—</span>';
+        const shared = r.security_shared_with ? `<div class="small text-muted-soft">room's, shared with ${esc(r.security_shared_with)}</div>` : '';
         if (r.status === 'completed') {
             if (r.refund_status === 'refunded') {
                 return `<div><span class="chip chip-green">Returned</span></div><div class="small text-muted-soft mt-1">${money(r.refund_amount)} returned${Number(r.deduction_amount) > 0 ? ` · ${money(r.deduction_amount)} deducted` : ''}</div>`;
             }
-            return `<div><span class="chip chip-amber">To return</span></div><div class="small text-muted-soft mt-1">${money(fee)} · any method</div>`;
+            return `<div><span class="chip chip-amber">To return</span></div><div class="small text-muted-soft mt-1">${money(fee)} · any method</div>${shared}`;
         }
         if (r.status === 'pending' || r.status === 'approved') {
             const dues = Number(r.outstanding_dues || 0);
-            return `<div>${money(fee)} <span class="small text-muted-soft">held</span></div>${dues > 0 ? `<div class="small" style="color:var(--danger)">Dues ${money(dues)}</div>` : ''}`;
+            return `<div>${money(fee)} <span class="small text-muted-soft">held</span></div>${shared}${dues > 0 ? `<div class="small" style="color:var(--danger)">Dues ${money(dues)}</div>` : ''}`;
         }
         return '<span class="text-muted-soft">—</span>';
     }
+
+    /** Settled by the payment recorded on a roommate's record (nothing was paid on this one). */
+    const paidViaRoommate = (r) => r.status === 'completed' && r.refund_status === 'refunded' && !!r.deposit_id
+        && !(Number(r.refund_amount) > 0) && !(Number(r.deduction_amount) > 0);
 
     // ------------------------------------------------------------ filters
     const params = new URLSearchParams(window.location.search);
@@ -218,7 +227,7 @@ document.addEventListener('DOMContentLoaded', () => {
         let h = b('view', 'bi-eye', 'View journey');
         if (canDecide && r.status === 'pending') h += b('approve', 'bi-check2-circle', 'Approve') + b('reject', 'bi-x-circle', 'Reject', 'danger');
         if (canDecide && r.status === 'approved') h += b('withdraw', 'bi-slash-circle', 'Withdraw approval', 'danger');
-        if (canDecide && needsRefund(r)) h += b('refund', 'bi-cash-coin', 'Mark deposit returned');
+        if (canDecide && needsRefund(r)) h += b('refund', 'bi-cash-coin', 'Mark security returned');
         if (canDelete) h += b('delete', 'bi-trash3', 'Delete record permanently', 'danger');
         return h;
     }
@@ -268,15 +277,16 @@ document.addEventListener('DOMContentLoaded', () => {
         if (r.status === 'approved') {
             add('now', 'Leaving date', `<b>${fmtD(r.approved_leaving_date)}</b> ${countdown(r)}<br>The tenant checks out in the app on or after this date, once dues are clear.`);
             add('todo', 'Checked out', 'Done by the tenant in the app.');
-            add('todo', 'Security deposit returned', Number(r.security_fee) > 0 ? `${money(r.security_fee)} returned after checkout.` : 'No deposit on record.');
+            add('todo', 'Room security returned', r.security_returned_to ? `Already returned (paid to ${esc(r.security_returned_to)}).` : Number(r.security_fee) > 0 ? `${money(r.security_fee)} returned after checkout, once for the whole room.` : 'No security on record.');
         } else if (r.status === 'completed') {
             add('done', 'Checked out', `<b>${fmtDT(r.completed_at)}</b>${r.actual_leaving_date ? ` · left on <b>${fmtD(r.actual_leaving_date)}</b>` : ''}`);
             const fee = Number(r.security_fee || 0);
-            if (fee <= 0) add('skip', 'Security deposit', 'No deposit on record.');
+            if (paidViaRoommate(r)) add('done', 'Room security returned', `Returned with the room${r.security_returned_to ? `, paid to <b>${esc(r.security_returned_to)}</b>` : ''}${r.refunded_at ? ` · ${fmtDT(r.refunded_at)}` : ''}. Nothing more is due.`);
+            else if (fee <= 0) add('skip', 'Room security', 'No security on record.');
             else if (r.refund_status === 'refunded') {
-                add('done', 'Security deposit returned',
+                add('done', 'Room security returned',
                     `<b>${money(r.refund_amount)}</b> returned · ${fmtDT(r.refunded_at)}${r.refunded_by_name ? ` · by ${esc(r.refunded_by_name)}` : ''}${Number(r.deduction_amount) > 0 ? `<br>Deducted ${money(r.deduction_amount)}: ${esc(r.deduction_note || '')}` : ''}`);
-            } else add('now', 'Security deposit', `<b>${money(fee)}</b> is still to be returned (cash, UPI, bank transfer or any other method).`);
+            } else add('now', 'Room security', `<b>${money(fee)}</b> is still to be returned (cash, UPI, bank transfer or any other method).`);
         }
         return S;
     }
@@ -313,7 +323,8 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="co-kv mb-3">
             <div><div class="k">PG</div><div class="v">${esc(r.pg_name || '—')}</div></div>
             <div><div class="k">Room</div><div class="v">${esc(r.room_number || '—')}</div></div>
-            <div><div class="k">Security deposit</div><div class="v">${fee > 0 ? money(fee) : '—'}</div></div>
+            <div><div class="k">Room security</div><div class="v">${paidViaRoommate(r) || (fee <= 0 && r.security_returned_to) ? 'Returned' : fee > 0 ? money(fee) : '—'}</div></div>
+            ${r.security_shared_with ? `<div><div class="k">Shared with</div><div class="v">${esc(r.security_shared_with)}</div></div>` : ''}
             ${dues != null ? `<div><div class="k">Outstanding dues</div><div class="v" style="color:${dues > 0 ? 'var(--danger)' : 'inherit'}">${dues > 0 ? money(dues) : 'None'}</div></div>` : ''}
           </div>`;
 
@@ -325,7 +336,7 @@ document.addEventListener('DOMContentLoaded', () => {
             `<li class="co-j ${s.state}"><span class="dot">${DOT[s.state] || ''}</span><div class="t">${esc(s.title)}</div><div class="d">${s.html}</div></li>`).join('')}</ol>`;
 
         if (needsRefund(r) && canDecide) {
-            html += `<div class="co-cash mt-3"><div class="small text-muted-soft">Deposit to return (any method)</div><div class="amt">${money(fee)}</div><div class="small text-muted-soft">less any deduction you record when marking it returned.</div></div>`;
+            html += `<div class="co-cash mt-3"><div class="small text-muted-soft">Room security to return (any method)</div><div class="amt">${money(fee)}</div><div class="small text-muted-soft">less any deduction you record when marking it returned.</div></div>`;
         }
         if (r.status === 'completed') html += `<div id="coDocs" class="mt-4"><h6 class="mb-2">Documents on file</h6><div class="small text-muted-soft">Loading…</div></div>`;
         $('coDetailBody').innerHTML = html;
@@ -336,7 +347,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const left = [], right = [];
         if (canDecide && r.status === 'pending') { right.push(fb('approve', 'btn-brand', 'bi-check2-circle', 'Approve')); right.push(fb('reject', 'btn-soft-danger', 'bi-x-circle', 'Reject')); }
         if (canDecide && r.status === 'approved') right.push(fb('withdraw', 'btn-soft-danger', 'bi-slash-circle', 'Withdraw approval'));
-        if (canDecide && needsRefund(r)) right.push(fb('refund', 'btn-brand', 'bi-cash-coin', 'Mark deposit returned'));
+        if (canDecide && needsRefund(r)) right.push(fb('refund', 'btn-brand', 'bi-cash-coin', 'Mark security returned'));
         if (r.status === 'completed' && canRestore) left.push(fb('restore', 'btn-outline-brand', 'bi-arrow-counterclockwise', 'Restore tenant'));
         if (r.status === 'completed' && canPurge) left.push(fb('purge', 'btn-outline-danger', 'bi-trash3', 'Delete tenant data'));
         $('coDetailFoot').innerHTML = `<div class="d-flex gap-2 flex-wrap">${left.join('')}</div><div class="d-flex gap-2 flex-wrap">${right.join('')}</div>`;
@@ -439,7 +450,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <div class="form-text mb-3">Change it only if you agree a different day. The tenant can check out from this date.</div>
               <label class="form-label small">Note for the tenant <span class="text-muted-soft">(optional)</span></label>
               <textarea class="form-control" id="apNote" rows="2" maxlength="500" placeholder="e.g. Please return the room key at the office."></textarea>
-              <div class="small text-muted-soft mt-3">The tenant is notified. They complete the checkout themselves in the app, and the ${money(r.security_fee)} security deposit is returned afterwards by any convenient method (cash, UPI, bank transfer, etc.).</div>`,
+              <div class="small text-muted-soft mt-3">The tenant is notified. They complete the checkout themselves in the app, and ${r.security_returned_to ? "the room's security has already been returned." : `the room's ${money(r.security_fee)} security is returned afterwards, once for the whole room, by any convenient method.`}</div>`,
             onOk: async () => {
                 const date = $('apDate').value;
                 if (!date) throw new Error('Choose the leaving date.');
@@ -473,10 +484,11 @@ document.addEventListener('DOMContentLoaded', () => {
     function refundDialog(r) {
         const fee = Number(r.security_fee || 0);
         showActionModal({
-            title: `Security deposit · ${r.tenant_name}`,
+            title: `Room security · ${r.tenant_name}`,
             okText: 'Mark as returned',
             body: `
-              <div class="co-cash mb-3"><div class="small text-muted-soft">Security deposit held</div><div class="amt">${money(fee)}</div></div>
+              ${r.security_shared_with ? `<div class="alert alert-warning py-2 small"><i class="bi bi-people me-1"></i>This is the whole room's security, shared with <b>${esc(r.security_shared_with)}</b>. Marking it returned closes it for all of them.</div>` : ''}
+              <div class="co-cash mb-3"><div class="small text-muted-soft">Room security held</div><div class="amt">${money(fee)}</div></div>
               <label class="form-label small">Deduction <span class="text-muted-soft">(damages, unpaid charges, checkout fee…)</span></label>
               <input type="number" class="form-control mb-2" id="rfDed" min="0" max="${fee}" step="0.01" value="0">
               <div id="rfNoteWrap" style="display:none;">
@@ -491,7 +503,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const note = $('rfNote').value.trim();
                 if (ded > 0 && note.length < 3) throw new Error('Please say what the deduction is for.');
                 unwrap(await API.checkouts.refund(r.id, { deduction_amount: ded, deduction_note: note || undefined }));
-                await afterChange('Security deposit marked as returned.');
+                await afterChange('Room security marked as returned.');
             }
         });
         const upd = () => {
@@ -598,11 +610,11 @@ document.addEventListener('DOMContentLoaded', () => {
     $('btnExport').addEventListener('click', () => {
         if (!rows.length) { showToast('Nothing to export for the current filters.', 'warning'); return; }
         const head = ['Tenant', 'Phone', 'Email', 'PG', 'Room', 'Arrival date', 'Requested on', 'Requested leaving date', 'Approved leaving date',
-            'Actual leaving date', 'Status', 'Initiated by', 'Decided by', 'Decision note', 'Security deposit', 'Deposit status', 'Deduction', 'Amount returned'];
+            'Actual leaving date', 'Status', 'Initiated by', 'Decided by', 'Decision note', 'Room security', 'Security status', 'Deduction', 'Amount returned'];
         const lines = rows.map(r => [r.tenant_name, r.tenant_phone, r.tenant_email, r.pg_name, r.room_number, r.arrival_date,
             r.source === 'admin' ? '' : lkLocalISO(new Date(r.requested_at)), r.requested_leaving_date, r.approved_leaving_date, r.actual_leaving_date,
-            (STATUS[r.status] || [r.status])[0], r.source, r.decided_by_name, r.decision_note, r.security_fee,
-            r.refund_status === 'refunded' ? 'Returned' : (r.status === 'completed' && Number(r.security_fee) > 0 ? 'To return' : ''),
+            (STATUS[r.status] || [r.status])[0], r.source, r.decided_by_name, r.decision_note, paidViaRoommate(r) ? 0 : r.security_fee,
+            paidViaRoommate(r) ? 'Returned with room' : r.refund_status === 'refunded' ? 'Returned' : (r.status === 'completed' && Number(r.security_fee) > 0 ? 'To return' : ''),
             r.deduction_amount, r.refund_amount]);
         LKUI.downloadCSV([head, ...lines], `checkouts-${todayISO()}.csv`);
     });
