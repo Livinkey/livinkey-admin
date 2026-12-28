@@ -400,6 +400,8 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         
         LOADER.show(btn, 'Sending...');
+        // Prevent double-clicks while the (possibly long) broadcast runs.
+        if (btn) btn.disabled = true;
         
         try {
             const payload = {
@@ -420,7 +422,13 @@ document.addEventListener("DOMContentLoaded", () => {
             const res = await API.adminNotifications.send(payload);
             
             if (res.success) {
-                showToast(res.message || `Notification sent to ${res.data?.total_tenants || tenantIds.length} tenants.`, "success");
+                const cid = res.data?.campaign_id;
+                const m = res.data?.messaging;
+                let detail = `Campaign #${cid || "?"} · ${res.data?.total_tenants || tenantIds.length} tenants`;
+                if (m && m.requested) {
+                    detail += ` · messaging ok ${m.ok || 0}, failed ${m.failed || 0}, skipped ${m.skipped || 0}`;
+                }
+                showToast((res.message || "Notification campaign completed") + " — " + detail, "success");
                 
                 // Reset form
                 document.getElementById('notifTitle').value = '';
@@ -430,16 +438,42 @@ document.addEventListener("DOMContentLoaded", () => {
                 document.getElementById('sendEmail').checked = false;
                 updatePreview();
                 
-                // Reload history
+                await loadData();
+            } else if (res.code === 'DUPLICATE_BROADCAST' || /identical notification campaign|already exists|duplicate/i.test(res.message || '')) {
+                const ex = res.data?.existing_campaign_id;
+                showToast(
+                    (res.message || "Identical campaign already exists — no second send.") +
+                    (ex ? ` Existing campaign #${ex}.` : "") +
+                    " Do not resend the same title/message. Inspect that campaign or use an intentional force_new only if required.",
+                    "warning"
+                );
                 await loadData();
             } else {
                 showToast(res.message || "Failed to send notification.", "danger");
             }
         } catch (error) {
-            showToast("Error sending notification: " + error.message, "danger");
+            const msg = (error && error.message) ? String(error.message) : String(error);
+            const code = error && error.data && error.data.code;
+            // Server explicitly refused a duplicate broadcast
+            if (code === 'DUPLICATE_BROADCAST' || error.status === 409 || /already sent|still sending|duplicate/i.test(msg)) {
+                showToast(msg || "This exact notification was already sent recently. Change the title or message to send again.", "warning");
+                try { await loadData(); } catch (_) {}
+            // Timeouts / network drops often mean the server already delivered many messages.
+            } else if (error.status === 0 || /timeout|network|failed to fetch|aborted|502|503|504|took too long/i.test(msg)) {
+                showToast(
+                    "The request timed out or failed, but messages may already have been sent. " +
+                    "Do NOT press Send again with the same title and message — check notification history first. " +
+                    "The server blocks identical broadcasts for 1 hour to prevent duplicate WhatsApp messages.",
+                    "warning"
+                );
+                try { await loadData(); } catch (_) {}
+            } else {
+                showToast("Error sending notification: " + msg, "danger");
+            }
         }
         
         LOADER.hide(btn);
+        if (btn) btn.disabled = false;
     };
 
     // ============================================
@@ -473,13 +507,17 @@ document.addEventListener("DOMContentLoaded", () => {
             // Show delete button only if admin sent this notification OR is super admin
             const canDelete = isSuperAdmin || h.admin_id === currentAdminId;
             
+            const campBadge = h.campaign_id
+                ? `<span class="h-badge" style="background:var(--primary-bg, #e8f0fe);color:var(--primary, #1a73e8);">Campaign #${h.campaign_id}</span>`
+                : '';
             return `
-                <div class="history-item" data-id="${h.id}" style="cursor:pointer;" title="Click to view recipients">
+                <div class="history-item" data-id="${h.id}" data-campaign-id="${h.campaign_id || ''}" style="cursor:pointer;" title="Click to view recipients and campaign delivery status">
                     <div class="d-flex justify-content-between align-items-start">
                         <div style="flex:1;min-width:0;">
                             <div class="h-title">${lkEsc(h.title || 'Untitled')}</div>
                             <div class="h-meta">
                                 <span class="h-badge ${badgeClass}">${badgeLabel}</span>
+                                ${campBadge}
                                 ${pushIcon} ${emailIcon}
                                 <span class="ms-2">${h.recipient_count || 0} recipients</span>
                             </div>
@@ -530,56 +568,167 @@ document.addEventListener("DOMContentLoaded", () => {
               <div class="modal-dialog modal-lg modal-dialog-scrollable">
                 <div class="modal-content">
                   <div class="modal-header">
-                    <h5 class="modal-title">Notification recipients</h5>
+                    <h5 class="modal-title">Notification & campaign status</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                   </div>
                   <div class="modal-body" id="notifHistoryDetailBody">
                     <div class="text-center text-muted py-4">Loading…</div>
+                  </div>
+                  <div class="modal-footer flex-wrap gap-2" id="notifHistoryDetailFooter">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
                   </div>
                 </div>
               </div>`;
             document.body.appendChild(modalEl);
         }
         const body = document.getElementById('notifHistoryDetailBody');
+        const footer = document.getElementById('notifHistoryDetailFooter');
         body.innerHTML = '<div class="text-center text-muted py-4">Loading…</div>';
+        footer.innerHTML = '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>';
         const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
         modal.show();
+
         try {
             const res = await API.adminNotifications.recipients(id);
             if (!res.success) {
-                body.innerHTML = `<div class="text-danger">${lkEsc(res.message || 'Failed to load')}</div>`;
+                body.innerHTML = `<div class="text-danger py-3">${lkEsc(res.message || 'Failed to load')}</div>`;
                 return;
             }
-            const { log, recipients, note } = res.data;
-            const badgeLabel = log.recipient_type === 'all' ? 'All' : log.recipient_type === 'pg' ? 'PG' : log.recipient_type === 'guest' ? 'Guests' : 'Individual';
-            let html = `
-              <div class="mb-3">
-                <div class="fw-semibold fs-5">${escapeHtml(log.title || 'Untitled')}</div>
-                <div class="text-muted small mb-2">${formatDateTime(log.sent_at)} · by ${escapeHtml(log.admin_name || 'Admin')} · ${badgeLabel} · ${log.recipient_count || 0} recipients</div>
-                <div class="p-2 rounded" style="background:var(--bg);white-space:pre-wrap;">${escapeHtml(log.message || '')}</div>
-              </div>`;
-            if (note) {
-                html += `<div class="alert alert-warning py-2 small">${escapeHtml(note)}</div>`;
-            }
-            if (!recipients || !recipients.length) {
-                html += `<div class="text-muted text-center py-3">No recipient details available.</div>`;
+            const { log, recipients, note, campaign, campaign_summary: summary, campaign_recipients: cRecipients } = res.data || {};
+            const badgeLabel = log.recipient_type === 'all' ? 'All' : log.recipient_type === 'pg' ? 'PG' : 'Individual';
+
+            let campaignHtml = '';
+            if (campaign && campaign.id) {
+                const s = summary || {};
+                const failed = Number(s.messaging_failed || 0);
+                const ok = Number(s.messaging_ok || 0);
+                const unknown = Number(s.messaging_unknown || 0);
+                const skipped = Number(s.messaging_skipped || 0);
+                const notReq = Number(s.messaging_not_requested || 0);
+                campaignHtml = `
+                  <div class="border rounded p-3 mb-3" style="background:var(--surface-2, #f8f9fb);">
+                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                      <div>
+                        <div class="fw-semibold">Campaign #${campaign.id}
+                          <span class="badge bg-secondary ms-1">${lkEsc(campaign.status || '')}</span>
+                        </div>
+                        <div class="small text-muted">Created ${formatDateTime(campaign.created_at)}${campaign.completed_at ? ' · completed ' + formatDateTime(campaign.completed_at) : ''}</div>
+                      </div>
+                    </div>
+                    <div class="row g-2 mt-2 small">
+                      <div class="col-6 col-md-3"><span class="text-success fw-semibold">${ok}</span> messaging ok/accepted</div>
+                      <div class="col-6 col-md-3"><span class="text-danger fw-semibold">${failed}</span> failed</div>
+                      <div class="col-6 col-md-3"><span class="text-warning fw-semibold">${unknown}</span> unknown/pending</div>
+                      <div class="col-6 col-md-3"><span class="text-muted fw-semibold">${skipped}</span> skipped · ${notReq} n/a</div>
+                    </div>
+                    <p class="small text-muted mb-0 mt-2">Statuses are provider acceptance (WhatsApp API), not guaranteed handset delivery. Retry only retries <strong>failed</strong> rows — never accepted ones.</p>
+                  </div>`;
+
+                // Footer: Retry failed only when there are failures and messaging was requested
+                if (failed > 0 && Number(campaign.send_email) === 1) {
+                    footer.innerHTML = `
+                      <button type="button" class="btn btn-warning" id="retryFailedCampaignBtn" data-campaign-id="${campaign.id}">
+                        <i class="bi bi-arrow-repeat me-1"></i>Retry failed only (${failed})
+                      </button>
+                      <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>`;
+                    setTimeout(() => {
+                        const btn = document.getElementById('retryFailedCampaignBtn');
+                        if (!btn) return;
+                        btn.addEventListener('click', async () => {
+                            if (!confirm(`Retry messaging for ${failed} failed recipient(s) on campaign #${campaign.id}?\\n\\nAccepted/skipped tenants will NOT be messaged again.`)) return;
+                            btn.disabled = true;
+                            const prev = btn.innerHTML;
+                            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Retrying…';
+                            try {
+                                const r = await API.adminNotifications.retryFailedCampaign(campaign.id);
+                                if (r.success) {
+                                    showToast(r.message || 'Retry finished', 'success');
+                                    // Refresh detail in place
+                                    await openHistoryDetail(id);
+                                } else {
+                                    showToast(r.message || 'Retry failed', 'danger');
+                                    btn.disabled = false;
+                                    btn.innerHTML = prev;
+                                }
+                            } catch (err) {
+                                showToast('Retry error: ' + (err.message || err), 'danger');
+                                btn.disabled = false;
+                                btn.innerHTML = prev;
+                            }
+                        });
+                    }, 0);
+                }
             } else {
-                html += `<div class="table-responsive"><table class="table table-sm align-middle">
-                  <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>PG / Room</th><th>Status</th></tr></thead>
-                  <tbody>${recipients.map(r => `
-                    <tr>
-                      <td>${escapeHtml(r.full_name || '—')}</td>
-                      <td class="small">${escapeHtml(r.email || '—')}</td>
-                      <td class="small">${escapeHtml((r.country_code || '') + ' ' + (r.phone || ''))}</td>
-                      <td class="small">${escapeHtml(r.pg_name || '—')}${r.room_number ? ' · Room ' + escapeHtml(r.room_number) : ''}</td>
-                      <td class="small">${escapeHtml(r.status || (r.is_active ? 'active' : 'inactive'))}</td>
-                    </tr>`).join('')}</tbody></table></div>`;
+                campaignHtml = `<div class="alert alert-light border small mb-3">No campaign delivery record linked (older send, or messaging was not requested). Recipient list below is from the history log only.</div>`;
             }
-            body.innerHTML = html;
-        } catch (err) {
-            body.innerHTML = `<div class="text-danger">Error: ${escapeHtml(err.message || 'Failed')}</div>`;
+
+            // Prefer campaign recipient rows when present (have messaging status)
+            let tableHtml = '';
+            if (cRecipients && cRecipients.length) {
+                const statusBadge = (st) => {
+                    const s = String(st || '');
+                    const cls = /accepted|sent|delivered|ok/.test(s) ? 'success'
+                        : s === 'failed' ? 'danger'
+                        : s === 'skipped' ? 'secondary'
+                        : s === 'not_requested' ? 'light text-dark'
+                        : 'warning';
+                    return `<span class="badge bg-${cls}">${lkEsc(s || '—')}</span>`;
+                };
+                tableHtml = `
+                  <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                      <thead><tr>
+                        <th>Tenant</th><th>In-app</th><th>Messaging</th><th>Channel</th><th>Error</th>
+                      </tr></thead>
+                      <tbody>
+                        ${cRecipients.map(r => `
+                          <tr>
+                            <td>
+                              <div class="fw-semibold">${lkEsc(r.full_name || ('#' + r.tenant_id))}</div>
+                              <div class="small text-muted">${lkEsc(r.phone || '')} ${lkEsc(r.email || '')}</div>
+                            </td>
+                            <td>${statusBadge(r.in_app_status)}</td>
+                            <td>${statusBadge(r.messaging_status)}</td>
+                            <td class="small">${lkEsc(r.messaging_channel || '—')}</td>
+                            <td class="small text-danger">${lkEsc(r.error_message || '')}</td>
+                          </tr>`).join('')}
+                      </tbody>
+                    </table>
+                  </div>`;
+            } else if (recipients && recipients.length) {
+                tableHtml = `
+                  <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                      <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>PG / Room</th></tr></thead>
+                      <tbody>
+                        ${recipients.map(r => `
+                          <tr>
+                            <td>${lkEsc(r.full_name || r.name || '')}</td>
+                            <td>${lkEsc(r.phone || '')}</td>
+                            <td>${lkEsc(r.email || '')}</td>
+                            <td class="small">${lkEsc(r.pg_name || '')} ${r.room_number ? '· ' + lkEsc(r.room_number) : ''}</td>
+                          </tr>`).join('')}
+                      </tbody>
+                    </table>
+                  </div>`;
+            } else {
+                tableHtml = `<div class="text-muted py-3">No recipient rows to show.</div>`;
+            }
+
+            body.innerHTML = `
+                <div class="mb-2">
+                  <div class="fw-semibold fs-5">${lkEsc(log.title || '')}</div>
+                  <div class="text-muted small mb-2">${formatDateTime(log.sent_at)} · by ${lkEsc(log.admin_name || 'Admin')} · ${badgeLabel} · ${log.recipient_count || 0} recipients</div>
+                  <div class="mb-3" style="white-space:pre-wrap;">${lkEsc(log.message || '')}</div>
+                </div>
+                ${campaignHtml}
+                ${note ? `<div class="alert alert-warning small">${lkEsc(note)}</div>` : ''}
+                ${tableHtml}`;
+        } catch (error) {
+            body.innerHTML = `<div class="text-danger py-3">${lkEsc(error.message || 'Failed to load details')}</div>`;
         }
     }
+
 
     function escapeHtml(s) {
         return String(s == null ? '' : s)

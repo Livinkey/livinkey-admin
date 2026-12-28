@@ -1082,6 +1082,10 @@ const API = {
     adminNotifications: {
         send: (data) => 
             apiRequest('/admin-notifications/send', 'POST', data),
+        campaign: (id) =>
+            apiRequest(`/admin-notifications/campaigns/${id}`, 'GET'),
+        retryFailedCampaign: (id) =>
+            apiRequest(`/admin-notifications/campaigns/${id}/retry-failed`, 'POST'),
         history: (params = {}) => {
             const qs = new URLSearchParams();
             Object.keys(params).forEach(k => {
