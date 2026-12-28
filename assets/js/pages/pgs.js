@@ -531,6 +531,10 @@ TERMS & CONDITIONS
                                 <input type="number" class="form-control form-control-sm room-rent" style="width:80px;" 
                                        value="${room.rent || 10000}" min="0" step="100"
                                        onchange="updateRoomRent(${index}, ${roomIndex}, this.value)">
+                                <span class="text-muted-soft">Security:</span>
+                                <input type="number" class="form-control form-control-sm" style="width:90px;"
+                                       value="${room.security ?? ''}" min="0" step="100" placeholder="PG default"
+                                       onchange="updateRoomSecurity(${index}, ${roomIndex}, this.value)">
                                 <button type="button" class="btn-remove-room" onclick="removeRoom(${index}, ${roomIndex})" title="Remove room">
                                     <i class="bi bi-x-lg"></i>
                                 </button>
@@ -583,6 +587,11 @@ TERMS & CONDITIONS
     window.updateRoomCapacity = function(floorIndex, roomIndex, value) {
         const room = floorData[floorIndex].rooms[roomIndex];
         if (room) { room.capacity = Math.max(1, parseInt(value) || 1); }
+    };
+
+    window.updateRoomSecurity = function(floorIndex, roomIndex, value) {
+        const room = floorData[floorIndex].rooms[roomIndex];
+        if (room) { room.security = String(value).trim() === '' ? null : Math.max(0, Number(value) || 0); }
     };
 
     window.updateRoomRent = function(floorIndex, roomIndex, value) {
@@ -689,7 +698,8 @@ TERMS & CONDITIONS
                         rooms: rooms.map(r => ({
                             roomNo: r.room_number,
                             capacity: r.capacity || 2,
-                            rent: r.rent || p.rent || 10000
+                            rent: r.rent || p.rent || 10000,
+                            security: r.security_fee ?? null
                         }))
                     });
                 });
@@ -776,7 +786,8 @@ TERMS & CONDITIONS
                     rooms: floor.rooms.map(room => ({
                         room_number: String(room.roomNo || room.room_number || `R${101 + Math.floor(Math.random() * 100)}`),
                         capacity: parseInt(room.capacity) || 2,
-                        rent: parseFloat(room.rent) || rent
+                        rent: parseFloat(room.rent) || rent,
+                        security_fee: room.security ?? null
                     }))
                 };
             });

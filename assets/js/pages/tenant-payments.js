@@ -89,7 +89,7 @@
         h += `<div class="section-card mb-3"><div class="row g-3 align-items-center">
             <div class="col-6 col-lg-3"><div class="small text-muted-soft">Paid from</div><div class="fw-semibold">${dmy(w.paid_from)}</div></div>
             <div class="col-6 col-lg-3"><div class="small text-muted-soft">Paid till</div><div class="fw-semibold">${dmy(w.paid_till)}</div></div>
-            <div class="col-6 col-lg-3"><div class="small text-muted-soft">Monthly rent</div><div class="fw-semibold">${money(tenant.rent)}</div></div>
+            <div class="col-6 col-lg-3"><div class="small text-muted-soft">Room rent (monthly)</div><div class="fw-semibold">${money(tenant.rent)}</div></div>
             <div class="col-6 col-lg-3">${coverageChip(w)}</div>
         </div>
         ${w.source === 'stored_only' ? '<div class="small mt-2 text-warning-emphasis"><i class="bi bi-info-circle me-1"></i>This paid-till date was set earlier and is not backed by a payment record below. Record the payment to make the history complete.</div>' : ''}
@@ -98,7 +98,7 @@
         const room = st.data.room;
         if (room) {
             h += `<div class="alert alert-light border small mb-3"><div class="fw-semibold mb-1"><i class="bi bi-people me-1"></i>Shared room${room.room_number ? ` ${X(room.room_number)}` : ''} · ${room.occupants.length} tenants</div>
-                ${room.occupants.map((o) => `<div class="d-flex justify-content-between gap-3"><span>${X(o.full_name)}</span><span class="text-muted-soft">Rent ${money(o.rent)} · ${o.paid_till ? `paid till ${dmy(o.paid_till)}` : 'no payment yet'}</span></div>`).join('')}</div>`;
+                ${room.occupants.map((o) => `<div class="d-flex justify-content-between gap-3"><span>${X(o.full_name)}</span><span class="text-muted-soft">Share ${money(o.share || o.rent)} · ${o.paid_till ? `paid till ${dmy(o.paid_till)}` : 'no payment yet'}</span></div>`).join('')}</div>`;
         }
         (st.data.open_bills || []).forEach((b) => {
             h += `<div class="alert alert-warning py-2 small mb-2"><i class="bi bi-receipt me-1"></i><strong>Unpaid ${b.shared ? 'shared room ' : ''}bill:</strong> ${money(b.due)} due for ${dmy(b.period_from)} → ${dmy(b.period_till)}. Collect it from the Bills module.</div>`;
@@ -212,7 +212,7 @@
                 ${room.occupants.map((o) => `<div class="d-flex flex-wrap align-items-center gap-2 border-bottom py-2">
                     <label class="form-check flex-grow-1 mb-0"><input class="form-check-input" type="checkbox" data-share="${X(o.id)}" checked> <span class="fw-semibold">${X(o.full_name)}</span>
                         <span class="small text-muted-soft d-block">${o.paid_till ? `Paid till ${dmy(o.paid_till)}` : 'No payment yet'}</span></label>
-                    <input type="number" min="1" step="0.01" class="form-control" style="max-width:160px" data-share-amount="${X(o.id)}" value="${X(o.rent || '')}" aria-label="Amount for ${X(o.full_name)}">
+                    <input type="number" min="1" step="0.01" class="form-control" style="max-width:160px" data-share-amount="${X(o.id)}" value="${X(o.share || o.rent || '')}" aria-label="Amount for ${X(o.full_name)}">
                 </div>`).join('')}
                 <div class="text-end fw-semibold pt-2" id="tpSharesTotal"></div>
             </div></div>`;

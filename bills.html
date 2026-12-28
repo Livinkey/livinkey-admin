@@ -597,7 +597,7 @@
                 <label class="border rounded-3 p-3 d-block h-100" style="cursor:pointer;">
                   <input class="form-check-input me-2" type="radio" name="billCreationMode" value="split" checked>
                   <strong>Split Bill (Equal Split)</strong>
-                  <small class="d-block text-muted-soft mt-1">Creates a separate bill for every tenant. Each tenant is billed their own recorded rent; electricity, maintenance and other charges are divided equally.</small>
+                  <small class="d-block text-muted-soft mt-1">Creates a separate bill for every tenant. The room rent, electricity, maintenance and other charges are divided equally.</small>
                 </label>
               </div>
               <div class="col-md-6">
@@ -618,7 +618,7 @@
               <small class="text-muted-soft">Multiple bills are allowed. Previous unpaid bills remain outstanding and are added to the tenant's total balance.</small>
             </div>
             <div class="col-6"><label class="form-label">Rent (INR)</label><input type="number" class="form-control" id="billRent" required min="1" step="0.01" readonly>
-                <small class="text-muted-soft">Automatically calculated from the selected room's recorded rent.</small></div>
+                <small class="text-muted-soft">The selected room's rent (set in the tenant form or PG Management).</small></div>
             <div class="col-12" id="elecBox">
               <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
                 <label class="form-label mb-0" id="billElectricityLabel">Electricity bill (INR)</label>
@@ -887,7 +887,7 @@
 <script src="assets/js/api.js?v=20261228"></script>
 <script src="assets/js/auth.js?v=20261226"></script>
 <script src="assets/js/layout.js?v=20261226"></script>
-<script src="assets/js/pages/bills.js?v=20261229"></script>
+<script src="assets/js/pages/bills.js?v=20261231"></script>
 <script src="assets/js/pages/bills-electricity.js?v=20261223"></script>
 </body>
 </html>

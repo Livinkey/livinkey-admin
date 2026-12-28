@@ -402,39 +402,48 @@ document.addEventListener("DOMContentLoaded", () => {
         empty.classList.add("d-none");
         
         wrap.innerHTML = `
-        <table class="data-table">
+        <table class="data-table lk-pro tenants-v2 bills-v2">
             <thead><tr>
                 <th>Tenant</th>
-                <th>Period</th>
-                <th>PG</th>
-                <th>Room</th>
-                <th>Total Amount</th>
-                <th class="text-danger" style="color:var(--danger)">Fine</th>
-                <th>Paid</th>
-                <th>Due</th>
-                <th>Tenant Outstanding</th>
+                <th>Stay</th>
+                <th>Bill Amount</th>
+                <th>Total Outstanding</th>
                 <th>Status</th>
-                <th>Valid Until</th>
                 <th class="text-end">Actions</th>
             </tr></thead>
             <tbody>
                 ${filtered.map(b => `
                 <tr>
-                    <td>
-                        <span class="name-link" onclick="openBillDetail('${b.id}')">${lkEsc(b.tenant_name || '—')}</span>
-                        <div class="small text-muted-soft">${lkEsc(b.tenant_email || '—')}</div>
+                    <td data-label="Tenant">
+                        <div class="person">
+                            <span class="avatar-circle" aria-hidden="true">${lkEsc(String(b.tenant_name || '?').trim().split(/\s+/).slice(0, 2).map(w => w.charAt(0).toUpperCase()).join(''))}</span>
+                            <div class="person-body cell-stack">
+                                <span class="cs-main"><span class="name-link" onclick="openBillDetail('${b.id}')">${lkEsc(b.tenant_name || '—')}</span></span>
+                                <span class="cs-sub ellip" title="${lkEsc(b.tenant_email || '')}"><i class="bi bi-envelope"></i> ${lkEsc(b.tenant_email || '—')}</span>
+                                <span class="cs-sub"><i class="bi bi-telephone"></i> ${lkEsc(b.tenant_phone || '—')}</span>
+                            </div>
+                        </div>
                     </td>
-                    <td>${lkEsc(b.billing_month || '—')}</td>
-                    <td>${lkEsc(b.pg_name || '—')}</td>
-                    <td>${lkEsc(b.room_number || '—')}</td>
-                    <td>${fmtINR(b.total_amount || 0)}</td>
-                    <td>${parseFloat(b.fine_amount) > 0 ? `<span class="fw-semibold text-danger">${fmtINR(b.fine_amount)}</span>` : '<span class="text-muted-soft">—</span>'}</td>
-                    <td>${fmtINR(b.paid_amount || 0)}</td>
-                    <td>${fmtINR((b.due_amount || 0) > 0 ? b.due_amount : 0)}</td>
-                    <td class="fw-semibold">${fmtINR((b.tenant_outstanding_amount || 0) > 0 ? b.tenant_outstanding_amount : 0)}${parseFloat(b.tenant_outstanding_fine) > 0 ? `<div class="small fw-normal text-danger text-nowrap">incl. ${fmtINR(b.tenant_outstanding_fine)} fine</div>` : ''}</td>
-                    <td>${getStatusBadge(b.status)}</td>
-                    <td>${b.valid_until ? formatDate(b.valid_until) : '—'}</td>
-                    <td class="text-end">
+                    <td data-label="Stay"><div class="cell-stack">
+                        <span class="cs-main">${lkEsc(b.pg_name || '—')}</span>
+                        <span class="cs-sub"><i class="bi bi-door-closed"></i> Room ${lkEsc(b.room_number || '—')}</span>
+                        <span class="cs-sub"><i class="bi bi-calendar3"></i> ${lkEsc(b.billing_month || '—')}</span>
+                    </div></td>
+                    <td data-label="Bill Amount"><dl class="mini-kv mb-0">
+                        <dt>Total</dt><dd>${fmtINR(b.total_amount || 0)}</dd>
+                        <dt>Paid</dt><dd>${fmtINR(b.paid_amount || 0)}</dd>
+                        <dt>Due</dt><dd>${fmtINR((b.due_amount || 0) > 0 ? b.due_amount : 0)}</dd>
+                        <dt>Fine</dt><dd>${parseFloat(b.fine_amount) > 0 ? `<span class="text-danger">${fmtINR(b.fine_amount)}</span>` : '—'}</dd>
+                    </dl></td>
+                    <td data-label="Total Outstanding"><div class="cell-stack">
+                        <span class="cs-main">${fmtINR((b.tenant_outstanding_amount || 0) > 0 ? b.tenant_outstanding_amount : 0)}</span>
+                        ${parseFloat(b.tenant_outstanding_fine) > 0 ? `<span class="cs-sub text-danger">incl. ${fmtINR(b.tenant_outstanding_fine)} fine</span>` : ''}
+                    </div></td>
+                    <td data-label="Status"><div class="cell-stack">
+                        <div class="cell-chips">${getStatusBadge(b.status)}</div>
+                        <span class="cs-sub">Valid till ${b.valid_until ? formatDate(b.valid_until) : '—'}</span>
+                    </div></td>
+                    <td class="text-end col-actions" data-label="Actions">
                         <button class="btn-icon me-1" title="View" onclick="openBillDetail('${b.id}')"><i class="bi bi-eye"></i></button>
                         ${canEditBills && b.status !== 'paid' ? `<button class="btn-icon me-1" title="Edit Bill" onclick="openEditBill('${b.id}')"><i class="bi bi-pencil"></i></button>` : ''}
                         ${canEditBills && b.status !== 'paid' ? `<button class="btn-icon me-1" title="Cash Payment" onclick="openCashPayment('${b.id}')"><i class="bi bi-cash"></i></button>` : ''}
@@ -599,7 +608,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     </div>
                     <div class="col-md-6">
                         <div class="fw-bold small text-muted-soft">Payment Scope</div>
-                        <div>${p.payment_scope === 'outstanding'
+                        <div>${p.payment_scope === 'room'
+                            ? '<span class="badge bg-primary-subtle text-primary-emphasis">Whole room (paid by one roommate)</span>'
+                            : p.payment_scope === 'outstanding'
                             ? '<span class="badge bg-warning-subtle text-warning-emphasis">Total Outstanding</span>'
                             : '<span class="badge bg-info-subtle text-info-emphasis">Selected Bill</span>'}</div>
                     </div>
@@ -614,7 +625,7 @@ document.addEventListener("DOMContentLoaded", () => {
                             ${p.allocation_preview.map(a => `
                                 <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
                                     <div>
-                                        <strong>Bill #${a.bill_id}</strong>
+                                        <strong>Bill #${a.bill_id}</strong>${a.tenant_name ? ` <span class="small text-muted-soft">${lkEsc(a.tenant_name)}</span>` : ''}
                                         ${a.is_partial ? '<span class="badge bg-warning-subtle text-warning-emphasis ms-2">Partial</span>' : '<span class="badge bg-success-subtle text-success-emphasis ms-2">Settled</span>'}
                                     </div>
                                     <strong>₹${(parseFloat(a.amount) || 0).toLocaleString('en-IN')}</strong>
@@ -1647,16 +1658,11 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        // Rent always comes from each TENANT's own recorded rent (not the PG/room list price).
-        // Roommates share ONE room: a Full (group) bill charges the room's rent once (highest recorded
-        // rent if they differ) - never the sum. A Split bill still bills each tenant their own rent.
-        const rents = tenants.map(t => Number(t.rent || 0));
-        const sumRents = rents.reduce((a, b) => a + b, 0);
-        const groupRent = Math.max(...rents);
-        const roomRent = (tenants.length > 1 && mode === 'full') ? groupRent : sumRents;
-        rentEl.value = roomRent.toFixed(2);
+        // Rent belongs to the ROOM: charged once on a full bill, divided equally on a split bill.
+        const roomRent = Number(tenants[0].room_rent || 0);
+        rentEl.value = roomRent > 0 ? roomRent.toFixed(2) : "";
         rentEl.readOnly = true;
-        rentEl.title = "Rent is taken from the tenant's recorded rent";
+        rentEl.title = "Taken from the room's rent";
 
         const electricity = Number(document.getElementById("billElectricity")?.value || 0);
         const maintenance = Number(document.getElementById("billMaintenance")?.value || 0);
@@ -1669,8 +1675,8 @@ document.addEventListener("DOMContentLoaded", () => {
             if (mode === "full") {
                 notice.textContent = `Full room bill: ${fmtINR(roomTotal)} (room rent ${fmtINR(roomRent)} charged once, not per tenant, + charges). Any one tenant's verified payment settles the shared bill for all ${tenants.length} tenants.`;
             } else {
-                const lines = tenants.map(t => `${t.full_name}: rent ${fmtINR(Number(t.rent || 0))} + share ${fmtINR(sharedExtras)} = ${fmtINR(Number(t.rent || 0) + sharedExtras)}`);
-                notice.textContent = `Split room bill. Each tenant pays their own rent; electricity, maintenance and other charges are split equally. ${lines.join(' | ')}`;
+                const lines = tenants.map(t => `${t.full_name}: ${fmtINR(roomTotal / tenants.length)}`);
+                notice.textContent = `Split room bill. The room rent ${fmtINR(roomRent)} and all charges are divided equally: ${lines.join(' | ')}. Any roommate can also choose to pay the whole amount from the app.`;
             }
         } else if (notice) {
             notice.classList.add("d-none");
@@ -1797,7 +1803,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
             if (!tenantIds.length || rent <= 0) {
-                showToast("Please select a room with active tenants. Rent is calculated automatically.", "warning");
+                showToast("Select a room with active tenants. If the rent is empty, set the room rent in PG Management.", "warning");
                 LOADER.hide(btn);
                 btn.innerHTML = originalText;
                 return;
