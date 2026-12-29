@@ -676,7 +676,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     async function loadTenants() {
         const tbody = document.getElementById("tenantsTbody");
-        PAGE_LOADER.table(tbody, 16, "Loading tenants...");
+        // Keep the current rows visible while refreshing after a save/delete.
+        if (!allTenants?.length) PAGE_LOADER.table(tbody, 16, "Loading tenants...");
         PAGE_LOADER.hideEmpty("tenantsEmpty");
         try {
             const params = {};
@@ -686,27 +687,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 params.search = currentFilter;
             }
 
-            // Parallel: tenants + app activity (existing endpoints only)
-            const [response] = await Promise.all([
-                API.tenants.getAll(params),
-                loadAppActivityMap()
-            ]);
+            // App activity is extra information: never make the list wait for it.
+            const activity = loadAppActivityMap();
+            const response = await API.tenants.getAll(params);
             if (response.success) {
                 allTenants = (response.data || []).filter(t => t.role !== 'guest');
                 // Merge app status for first-look observations in Tenants Management
-                allTenants.forEach(t => {
-                    const a = appActivityByTenantId[String(t.id)];
-                    if (a) {
-                        t._app_status = a.status;
-                        t._app_installed = a.installed;
-                        t._app_logged_in = a.logged_in;
-                        t._app_uninstalled = a.uninstalled;
-                        t._app_version = a.app_version;
-                        t._app_platforms = String(a.platforms || '').split(',').filter(Boolean);
-                        t._app_platform = a.platform;
-                        t._last_app_activity = a.last_app_activity;
-                    }
-                });
                 window.LK_TENANTS = allTenants;
                 
                 // Reset document cache when tenants are reloaded
@@ -723,6 +709,24 @@ document.addEventListener("DOMContentLoaded", () => {
                 renderTable();
                 renderStats();
                 populatePgFilter();
+                const list = allTenants;
+                activity.then(() => {
+                    if (list !== allTenants) return;
+                list.forEach(t => {
+                    const a = appActivityByTenantId[String(t.id)];
+                    if (a) {
+                        t._app_status = a.status;
+                        t._app_installed = a.installed;
+                        t._app_logged_in = a.logged_in;
+                        t._app_uninstalled = a.uninstalled;
+                        t._app_version = a.app_version;
+                        t._app_platforms = String(a.platforms || '').split(',').filter(Boolean);
+                        t._app_platform = a.platform;
+                        t._last_app_activity = a.last_app_activity;
+                    }
+                });
+                    renderTable();
+                });
             } else {
                 showToast(response.message || "Failed to load tenants", "danger");
             }

@@ -114,20 +114,40 @@ function _cacheable(endpoint, method) {
     return method === 'GET' && GET_CACHE_PREFIXES.some(p => endpoint.startsWith(p));
 }
 
+// PG lists also survive moving between admin pages (same 45s lifetime, cleared by any write).
+const _ssKey = (e) => 'lkc:' + String(localStorage.getItem('lk_token') || '').slice(-16) + ':' + e;
+// Changes on every write, in any tab, so no tab can reuse data from before it.
+function _dataVer() { try { return localStorage.getItem('lk_dataver') || '0'; } catch (_) { return '0'; } }
+function _ssGet(e) {
+    try { const h = JSON.parse(sessionStorage.getItem(_ssKey(e))); return h && h.ver === _dataVer() && Date.now() - h.at < GET_CACHE_TTL ? h : null; } catch (_) { return null; }
+}
+function _clearCaches() {
+    try { localStorage.setItem('lk_dataver', Date.now() + '-' + Math.random()); } catch (_) {}
+    _inflight.clear();
+    _getCache.clear();
+    try { Object.keys(sessionStorage).filter(k => k.startsWith('lkc:')).forEach(k => sessionStorage.removeItem(k)); } catch (_) {}
+}
+
 async function apiRequest(endpoint, method, data = null, isFormData = false) {
     if (method === 'GET') {
+        if (!_getCache.has(endpoint) && _cacheable(endpoint, method)) { const s = _ssGet(endpoint); if (s) _getCache.set(endpoint, s); }
         const hit = _getCache.get(endpoint);
-        if (hit && Date.now() - hit.at < GET_CACHE_TTL && _cacheable(endpoint, method)) return hit.value;
+        if (hit && hit.ver === _dataVer() && Date.now() - hit.at < GET_CACHE_TTL && _cacheable(endpoint, method)) return hit.value;
         if (_inflight.has(endpoint)) return _inflight.get(endpoint);   // de-duplicate parallel identical GETs
+        const ver = _dataVer();   // version when this read STARTED
         const p = window.__lkTrack(_apiRequest(endpoint, method, data, isFormData)).then(res => {
-            if (res && res.success && _cacheable(endpoint, method)) _getCache.set(endpoint, { at: Date.now(), value: res });
+            if (res && res.success && _cacheable(endpoint, method)) {
+                const entry = { at: Date.now(), ver, value: res };
+                _getCache.set(endpoint, entry);
+                try { sessionStorage.setItem(_ssKey(endpoint), JSON.stringify(entry)); } catch (_) {}
+            }
             return res;
-        }).finally(() => _inflight.delete(endpoint));
+        }).finally(() => { if (_inflight.get(endpoint) === p) _inflight.delete(endpoint); });
         _inflight.set(endpoint, p);
         return p;
     }
     const res = await window.__lkTrack(_apiRequest(endpoint, method, data, isFormData));
-    if (res && res.success) _getCache.clear();
+    if (res && res.success) _clearCaches();
     return res;
 }
 
@@ -225,7 +245,7 @@ async function apiRequest(endpoint, method, data = null, isFormData = false) {
         return promise;
     };
 
-    window.__lkFetch = function () { return window.__lkTrack(fetch.apply(window, arguments)); };
+    window.__lkFetch = function (url, o) { if (o && o.method && o.method !== 'GET') _clearCaches(); return window.__lkTrack(fetch.apply(window, arguments)); };
 
     // Cooperative replacement for the old LOADER so explicit and automatic loading never fight.
     window.LOADER = {
@@ -1708,4 +1728,19 @@ API.getConversationUnreadCount = async function() {
     }
     window.LKMaint = { apply, poll, preview: showPreview };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+
+// Fetch the next admin page as soon as the pointer or finger touches its link.
+(function () {
+    const done = new Set();
+    const warm = (ev) => {
+        const a = ev.target.closest && ev.target.closest('a[href$=".html"]');
+        if (!a || a.origin !== location.origin || done.has(a.href)) return;
+        done.add(a.href);
+        const l = document.createElement('link');
+        l.rel = 'prefetch'; l.href = a.href;
+        document.head.appendChild(l);
+    };
+    document.addEventListener('pointerover', warm, { passive: true });
+    document.addEventListener('touchstart', warm, { passive: true });
 })();
