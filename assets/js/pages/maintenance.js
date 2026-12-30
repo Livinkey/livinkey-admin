@@ -141,7 +141,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     <span class="cs-sub"><i class="bi bi-door-closed"></i> Room ${X(m.room_number) || '—'}</span>
                 </div></td>
                 <td data-label="Request"><div class="cell-stack mr-request">
-                    <div class="cell-chips"><span class="chip chip-blue">${X(m.issue_type) || '—'}</span></div>
+                    <div class="cell-chips"><strong title="Maintenance request ID">#${X(m.id)}</strong><span class="chip chip-blue">${X(m.issue_type) || '—'}</span></div>
                     ${desc ? `<span class="mr-desc" title="${X(desc)}">${X(desc)}</span>` : '<span class="cs-sub">No description</span>'}
                     ${desc.length > 90 ? '<button type="button" class="mr-more">Read more</button>' : ''}
                     ${m.image_url ? `<button type="button" class="mr-photo" onclick="window.previewImage('${m.id}')"><img src="${m.image_url}" alt=""> View photo</button>` : ''}
@@ -326,7 +326,7 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("fwForm").reset();
         document.getElementById("fwError").classList.add("d-none");
         document.getElementById("fwTitle").innerHTML = `<i class="bi bi-whatsapp me-2" style="color:#25D366"></i>Forward request #${numericId}`;
-        document.getElementById("fwSummary").innerHTML = `<b>${escF(m.issue_type || "Maintenance")}</b> · Room ${escF(m.room_number || "—")}${m.pg_name ? " · " + escF(m.pg_name) : ""}<br>${escF(m.tenant_name || "Tenant")}${m.service_date ? " · " + escF(formatDate(m.service_date)) : ""}<br><span class="text-muted">${escF((m.description || "No description").slice(0, 140))}</span>`;
+        document.getElementById("fwSummary").innerHTML = `<b>#${escF(m.id)} · ${escF(m.issue_type || "Maintenance")}</b> · Room ${escF(m.room_number || "—")}${m.pg_name ? " · " + escF(m.pg_name) : ""}<br>${escF(m.tenant_name || "Tenant")}${m.service_date ? " · " + escF(formatDate(m.service_date)) : ""}<br><span class="text-muted">${escF((m.description || "No description").slice(0, 140))}</span>`;
         const pending = m.status === "pending";
         document.getElementById("fwStartWrap").classList.toggle("d-none", !pending);
         document.getElementById("fwStart").checked = pending;
@@ -407,7 +407,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const lines = [
-            "🏠 *Maintenance Request - Livinkey*",
+            `🏠 *Maintenance Request #${m.id} - Livinkey*`,
             "",
             `👤 *Tenant:* ${m.tenant_name || 'N/A'}`,
             `📧 *Email:* ${email}`,
@@ -518,7 +518,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         document.getElementById("confirmTitle").textContent = `Delete request from ${m.tenant_name || 'tenant'}?`;
-        document.getElementById("confirmBody").textContent = `This maintenance request (${m.issue_type || ''}) will be permanently removed.`;
+        document.getElementById("confirmBody").textContent = `Maintenance request #${m.id} (${m.issue_type || ''}) will be permanently removed.`;
         document.getElementById("confirmActionBtn").onclick = async function() {
             const btn = this;
             LOADER.show(btn, 'Deleting...');
