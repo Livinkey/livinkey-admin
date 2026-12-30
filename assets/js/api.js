@@ -742,7 +742,7 @@ const API = {
     bills: {
         create: (data, files) => {
             const formData = new FormData();
-            Object.keys(data).forEach(k => formData.append(k, data[k]));
+            Object.keys(data).forEach(k => { if (data[k] !== undefined && data[k] !== null) formData.append(k, data[k]); });
             if (files?.meterImage) {
                 // Support single File or array of Files (up to 2)
                 const meterFiles = Array.isArray(files.meterImage) ? files.meterImage : [files.meterImage];
@@ -790,6 +790,8 @@ const API = {
         },
         unpaidTenants: () => 
             apiRequest('/bills/unpaid-tenants', 'GET'),
+        rentStatus: (roomId, month) =>
+            apiRequest(`/bills/rent-status?room_id=${encodeURIComponent(roomId)}&billing_month=${encodeURIComponent(month)}`, 'GET'),
         processDelayed: () => 
             apiRequest('/bills/process-delayed', 'POST'),
         addPayment: (id, data, file) => {
@@ -1262,6 +1264,7 @@ const API = {
         settings: () => apiRequest('/electricity/settings', 'GET'),
         save: (pgId, d) => apiRequest(`/electricity/settings/${pgId}`, 'PUT', d),
         copy: (pgId, ids) => apiRequest(`/electricity/settings/${pgId}/copy`, 'POST', { target_pg_ids: ids }),
+        history: (p) => apiRequest('/electricity/history' + lkQS(p), 'GET'),
         calculate: (d) => apiRequest('/electricity/calculate', 'POST', d),
         lastReading: (p) => apiRequest('/electricity/last-reading' + lkQS(p), 'GET')
     },

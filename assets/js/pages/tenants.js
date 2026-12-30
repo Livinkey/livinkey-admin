@@ -1310,7 +1310,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!shared) return;
         const rent = shared.querySelector('.tenant-rent');
         const security = shared.querySelector('.tenant-security-fee');
-        if (rent) rent.value = info.rent || '';
+        if (rent) rent.value = info.rent ?? '';
         if (security) {
             security.value = info.security ?? '';
             security.readOnly = false;
@@ -1585,12 +1585,12 @@ document.addEventListener("DOMContentLoaded", () => {
                     </div>
                     <div class="col-md-3">
                         <label class="form-label">Room rent (₹ / month)</label>
-                        <input type="number" min="0" class="form-control tenant-rent" placeholder="11000">
+                        <input type="number" min="0" step="any" inputmode="decimal" class="form-control tenant-rent" placeholder="11000">
                         <div class="form-text">For the whole room</div>
                     </div>
                     <div class="col-md-3">
                         <label class="form-label">Room security (₹)</label>
-                        <input type="number" min="0" class="form-control tenant-security-fee" placeholder="5000">
+                        <input type="number" min="0" step="any" inputmode="decimal" class="form-control tenant-security-fee" placeholder="5000">
                         <div class="form-text tenant-security-help">One amount for the whole room. Paid once, returned once at checkout.</div>
                     </div>
                     <div class="col-md-3">
@@ -1964,12 +1964,12 @@ document.addEventListener("DOMContentLoaded", () => {
                     showToast(`Please select a valid period of stay (1-12 months) ${where}.`, "warning");
                     return;
                 }
-                if (rent <= 0) {
+                if (String(shared.querySelector('.tenant-rent').value).trim() === '' || rent < 0) {
                     valid = false;
-                    showToast(`Please enter a valid Room rent in Stay & payment.`, "warning");
+                    showToast(`Please enter the Room rent (0 or more) in Stay & payment.`, "warning");
                     return;
                 }
-                if (!editMode && rentCollected && !(Number(collected) > 0)) {
+                if (!editMode && rentCollected && rent > 0 && !(Number(collected) > 0)) {
                     valid = false;
                     showToast(`Enter the rent collected ${where}, or untick "Rent was collected at move-in".`, "warning");
                     return;
@@ -2287,7 +2287,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 editOriginalRoom = t.room_number || null;
                 const terms = roomInfo[t.room_number];
                 const rentInput = stay.querySelector('.tenant-rent');
-                if (rentInput) rentInput.value = terms?.rent || t.rent || 0;
+                if (rentInput) rentInput.value = terms?.rent ?? t.rent ?? 0;
 
                 const securityInput = stay.querySelector('.tenant-security-fee');
                 if (securityInput) {

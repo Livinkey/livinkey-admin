@@ -27,6 +27,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let currentBillId = null;
     let proofData = [];
     let selectedProofId = null;
+    let proofNeedsDates = true;
     let currentProofFilter = "all";
     let allPgs = [];
     let selectedBillPgId = "all";
@@ -681,8 +682,10 @@ document.addEventListener("DOMContentLoaded", () => {
             // Show paid_from and paid_till fields for verification
             const dateFieldsContainer = document.getElementById("proofDateFieldsContainer");
             if (dateFieldsContainer) {
+                proofNeedsDates = !(p.rent_included !== null && p.rent_included !== undefined && Number(p.rent_included) === 0
+                    && (p.payment_scope || 'bill') === 'bill');
                 if (p.status === 'pending' && canEditBills && billExists) {
-                    dateFieldsContainer.style.display = 'block';
+                    dateFieldsContainer.style.display = proofNeedsDates ? 'block' : 'none';
                     // Pre-fill with existing values or default to current month
                     if (!document.getElementById("proofPaidFrom").value) {
                         const today = new Date();
@@ -780,7 +783,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <div class="col-6"><span class="text-muted-soft">PG:</span> <strong>${lkEsc(b.pg_name || '—')}</strong></div>
                 <div class="col-6"><span class="text-muted-soft">Room:</span> <strong>${lkEsc(b.room_number || '—')}</strong></div>
                 ${b.is_group_bill ? `<div class="col-12"><span class="text-muted-soft">Billing Type:</span> <span class="badge bg-info-subtle text-info-emphasis">Group Bill · ${Number(b.group_member_count || b.group_members?.length || 0)} tenants</span></div>` : ''}
-                <div class="col-6"><span class="text-muted-soft">Rent:</span> <strong>${fmtINR(parseFloat(b.rent_amount) || 0)}</strong></div>
+                <div class="col-6"><span class="text-muted-soft">Rent:</span> <strong>${b.rent_included !== undefined && Number(b.rent_included) === 0 ? "Not included" : fmtINR(parseFloat(b.rent_amount) || 0)}</strong>${b.rent_note ? `<span class="d-block text-muted-soft">${lkEsc(b.rent_note)}</span>` : ""}</div>
                 <div class="col-6"><span class="text-muted-soft">Electricity:</span> <strong>${fmtINR(parseFloat(b.electricity_amount) || 0)}</strong></div>${b.current_reading !== null && b.current_reading !== undefined ? (b.meter_mode === 'dual' && b.inverter_current_reading !== null && b.inverter_current_reading !== undefined
                     ? `<div class="col-12"><div class="rounded-3 p-2" style="background:var(--lk-green-50);border:1px solid var(--border)">
                         <div><span class="text-muted-soft">Main meter:</span> <strong>${Number(b.previous_reading || 0)} → ${Number(b.current_reading)}</strong> <span class="text-muted-soft">(${Number(b.main_units ?? (b.current_reading - (b.previous_reading || 0)))} units)</span></div>
@@ -819,12 +822,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 ${(b.electricity_meter_image || b.electricity_meter_image_2) ? `<div class="col-12"><span class="text-muted-soft">Meter Image${(b.electricity_meter_image && b.electricity_meter_image_2) ? 's' : ''}:</span> ${b.electricity_meter_image ? `<a href="${b.electricity_meter_image}" target="_blank" class="text-brand">View 1</a>` : ''}${(b.electricity_meter_image && b.electricity_meter_image_2) ? ' | ' : ''}${b.electricity_meter_image_2 ? `<a href="${b.electricity_meter_image_2}" target="_blank" class="text-brand">View 2</a>` : ''}</div>` : ''}
                 ${(b.payment_bank_name || b.payment_account_holder_name || b.payment_account_number || b.payment_ifsc_code || b.payment_upi_id) ? `<div class="col-12 mt-2 p-2 border rounded-2" style="background:var(--bg);"><div class="fw-semibold mb-1">Payment Details</div><div class="row g-1"><div class="col-md-6">Bank: <strong>${b.payment_bank_name || '—'}</strong></div><div class="col-md-6">Holder: <strong>${b.payment_account_holder_name || '—'}</strong></div><div class="col-md-6">Account: <strong>${b.payment_account_number || '—'}</strong></div><div class="col-md-6">IFSC: <strong>${b.payment_ifsc_code || '—'}</strong></div><div class="col-md-6">UPI: <strong>${b.payment_upi_id || '—'}</strong></div></div>${b.payment_details_qr ? `<div class="mt-2">QR: <img src="${b.payment_details_qr}" style="height:90px;width:90px;object-fit:contain;border:1px solid var(--border);border-radius:4px;background:#fff;"></div>` : ''}</div>` : ''}
                 ${b.is_group_bill && Array.isArray(b.group_members) ? `<div class="col-12 mt-2 p-2 border rounded-2"><div class="fw-semibold mb-1">Shared With</div>${b.group_members.map(m => `<div class="small py-1">${lkEsc(m.full_name || 'Tenant')}${m.email ? ` <span class="text-muted-soft">· ${m.email}</span>` : ''}</div>`).join('')}</div>` : ''}
+                <div class="col-12 d-none" id="billDetailHistory"></div>
                 ${b.payment_qr ? `<div class="col-12"><span class="text-muted-soft">Generated Payment QR:</span> <img src="${b.payment_qr}" style="height:60px;width:60px;object-fit:contain;border:1px solid var(--border);border-radius:4px;"></div>` : ''}
                 ${b.admin_qr ? `<div class="col-12"><span class="text-muted-soft">Admin QR:</span> <img src="${b.admin_qr}" style="height:60px;width:60px;object-fit:contain;border:1px solid var(--border);border-radius:4px;"></div>` : ''}
             </div>`;
             
             document.getElementById("detailBody").innerHTML = bodyHtml;
             document.getElementById("detailMessageWrap").classList.add("d-none");
+            window.LKMeterHistory?.mount(document.getElementById("billDetailHistory"), { tenant_id: b.tenant_id });
             
             let footerButtons = `
                 <button class="btn btn-outline-brand" data-bs-dismiss="modal">Close</button>
@@ -896,6 +901,17 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     })();
 
+    const billIncludesRent = (billId) => {
+        const bill = billData.find(b => String(b.id) === String(billId));
+        return !bill || bill.rent_included === undefined || Number(bill.rent_included) !== 0;
+    };
+
+    function toggleCashDates(hasRent) {
+        document.getElementById("cashDateFields")?.classList.toggle("d-none", !hasRent);
+        document.getElementById("cashNoRentNote")?.classList.toggle("d-none", hasRent);
+        ["cashPaidFrom", "cashPaidTill"].forEach(id => { const el = document.getElementById(id); if (el) el.required = hasRent; });
+    }
+
     window.openCashPayment = function(billId) {
         if (!canEditBills) {
             showToast("You don't have permission to process cash payments.", "warning");
@@ -912,6 +928,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0);
         document.getElementById("cashPaidFrom").value = lkLocalISO(firstDay);
         document.getElementById("cashPaidTill").value = lkLocalISO(lastDay);
+        toggleCashDates(billIncludesRent(billId));
 
         const otpBtn = document.getElementById("requestCashOtpBtn");
         const verifyBtn = document.getElementById("verifyCashBtn");
@@ -937,7 +954,7 @@ document.addEventListener("DOMContentLoaded", () => {
             showToast("Please enter a valid amount.", "warning");
             return;
         }
-        if (!paidFrom || !paidTill) {
+        if (billIncludesRent(billId) && (!paidFrom || !paidTill)) {
             showToast("Please select paid from and paid till dates.", "warning");
             return;
         }
@@ -1031,7 +1048,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const paidFrom = document.getElementById("proofPaidFrom")?.value;
         const paidTill = document.getElementById("proofPaidTill")?.value;
 
-        if (!paidFrom || !paidTill) {
+        if (proofNeedsDates && (!paidFrom || !paidTill)) {
             showToast("Please select both Payment Start Date and Payment End Date.", "warning");
             return;
         }
@@ -1051,8 +1068,7 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
             const res = await API.bills.paymentProofs.verify(id, {
                 admin_notes: admin_notes,
-                paid_from: paidFrom,
-                paid_till: paidTill
+                ...(proofNeedsDates ? { paid_from: paidFrom, paid_till: paidTill } : {})
             });
             if (res.success) {
                 showToast(res.message || "Payment proof verified successfully.", "success");
@@ -1575,6 +1591,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         billAttachment = null;
         meterImageFiles = [];
+        rentStatus = {}; rentChoice = {}; rentStatusKey = ""; rentStatusLoaded = false;
         const monthInput = document.getElementById("billBillingMonth");
         if (monthInput) {
             const n = new Date();
@@ -1593,7 +1610,7 @@ document.addEventListener("DOMContentLoaded", () => {
         previewEl.innerHTML = "";
         previewEl.classList.add("d-none");
         document.getElementById("meterUploadInput").value = "";
-        calculateTotal();
+        calculateRoomRent();
     });
 
     document.getElementById("billCreatePg")?.addEventListener("change", function() {
@@ -1604,6 +1621,7 @@ document.addEventListener("DOMContentLoaded", () => {
         renderBillTenantList();
         calculateRoomRent();
         updateBillingTypeVisibility();
+        loadRentStatus();
     });
 
     document.getElementById("billCreateRoom")?.addEventListener("change", function() {
@@ -1612,6 +1630,7 @@ document.addEventListener("DOMContentLoaded", () => {
         syncBillTenantSelect();
         renderBillTenantList();
         calculateRoomRent();
+        loadRentStatus();
     });
 
     function updateBillingTypeVisibility() {
@@ -1672,6 +1691,108 @@ document.addEventListener("DOMContentLoaded", () => {
         return document.querySelector('input[name="billCreationMode"]:checked')?.value === "full" ? "full" : "split";
     }
 
+    // ---------- Rent on / off, per tenant ----------
+    // rentStatus: tenantId -> { state: paid|billed|due, note, partial_till } for the chosen room + month.
+    let rentStatus = {};
+    let rentChoice = {};          // tenantId -> true (charge rent) / false; only what the admin changed
+    let rentStatusKey = "";
+    let rentStatusLoaded = false;
+
+    const statusOf = (id) => rentStatus[String(id)] || { state: "due" };
+    const chargesRent = (id) => (rentChoice[String(id)] !== undefined ? rentChoice[String(id)] : statusOf(id).state === "due");
+
+    /** Each tenant's share of the room rent, split the same way as the server (last one takes the paise). */
+    function rentShares(tenants) {
+        const roomRent = Number(tenants[0]?.room_rent || 0);
+        const n = tenants.length || 1;
+        const base = Math.floor(Math.round(roomRent * 100) / n) / 100;
+        return tenants.map((t, i) => (i === n - 1 ? Math.round((roomRent - base * (n - 1)) * 100) / 100 : base));
+    }
+
+    function chargedRent(tenants) {
+        const shares = rentShares(tenants);
+        return Math.round(tenants.reduce((sum, t, i) => sum + (chargesRent(t.id) ? shares[i] : 0), 0) * 100) / 100;
+    }
+
+    async function loadRentStatus() {
+        const roomId = String(document.getElementById("billCreateRoom")?.value || "");
+        const month = document.getElementById("billBillingMonth")?.value || "";
+        const key = roomId && month ? `${roomId}|${month}` : "";
+        if (key === rentStatusKey) return;
+        rentStatusKey = key;
+        rentStatus = {}; rentChoice = {}; rentStatusLoaded = false;
+        calculateRoomRent();
+        if (!key) return;
+        try {
+            const res = await API.bills.rentStatus(roomId, month);
+            if (key !== rentStatusKey) return; // the admin already picked something else
+            (res.data || []).forEach(s => { rentStatus[String(s.tenant_id)] = s; });
+            rentStatusLoaded = true;
+        } catch (error) {
+            if (key !== rentStatusKey) return;
+            rentStatusKey = ""; // allow another try
+            showToast("Could not check who has already paid rent. The server will still leave paid rent out.", "warning");
+        }
+        calculateRoomRent();
+    }
+
+    function renderRentPeople(tenants) {
+        const box = document.getElementById("billRentPeople");
+        const master = document.getElementById("billIncludeRent");
+        const help = document.getElementById("billRentHelp");
+        if (!box || !master) return;
+        const on = tenants.filter(t => chargesRent(t.id)).length;
+        master.disabled = !tenants.length;
+        master.checked = !tenants.length || on > 0;
+        master.indeterminate = on > 0 && on < tenants.length;
+
+        const paid = tenants.filter(t => statusOf(t.id).state !== "due");
+        if (help) {
+            help.textContent = !tenants.length ? "The selected room's rent (set in the tenant form or PG Management)."
+                : on === 0 ? (paid.length ? "Rent is left out. This bill carries only the charges below." : "Rent is left out of this bill.")
+                : on < tenants.length ? "Rent is charged only to the ticked tenants."
+                : `Room rent ${fmtINR(Number(tenants[0].room_rent || 0))} is included.`;
+        }
+
+        const show = tenants.length > 1 || paid.length > 0 || tenants.some(t => statusOf(t.id).partial_till);
+        box.classList.toggle("d-none", !show);
+        const shares = rentShares(tenants);
+        box.innerHTML = !show ? "" : tenants.map((t, i) => {
+            const s = statusOf(t.id);
+            const label = s.state !== "due" ? s.note
+                : s.partial_till ? `Paid only up to ${formatDate(s.partial_till)}` : "Rent due";
+            return `<label class="brp-row">
+                <input class="form-check-input mt-0" type="checkbox" data-rent-tenant="${t.id}" ${chargesRent(t.id) ? "checked" : ""}>
+                <span class="brp-name"><strong>${lkEsc(t.full_name || "Tenant")}</strong>
+                    <span class="d-block small text-muted-soft">Rent share ${fmtINR(shares[i])}</span></span>
+                <span class="brp-state ${s.state !== "due" ? "is-paid" : ""}">${lkEsc(label || "")}</span>
+            </label>`;
+        }).join("");
+    }
+
+    /** Charging somebody who already paid must be a deliberate choice. */
+    function setRentChoice(tenants, include) {
+        const again = include ? tenants.filter(t => statusOf(t.id).state !== "due" && !chargesRent(t.id)) : [];
+        if (again.length && !confirm(`${again.map(t => `${t.full_name}: ${statusOf(t.id).note}`).join("\n")}\n\nCharge rent again?`)) {
+            tenants = tenants.filter(t => !again.includes(t));
+        }
+        tenants.forEach(t => { rentChoice[String(t.id)] = include; });
+        calculateRoomRent();
+    }
+
+    document.getElementById("billIncludeRent")?.addEventListener("change", function () {
+        const tenants = getSelectedRoomTenants();
+        // Ticking the main box charges everyone who still owes rent; paid tenants are ticked one by one.
+        const due = tenants.filter(t => statusOf(t.id).state === "due");
+        setRentChoice(this.checked ? (due.length ? due : tenants) : tenants, this.checked);
+    });
+    document.getElementById("billRentPeople")?.addEventListener("change", (ev) => {
+        const id = ev.target?.getAttribute?.("data-rent-tenant");
+        if (!id) return;
+        setRentChoice(getSelectedRoomTenants().filter(t => String(t.id) === id), ev.target.checked);
+    });
+    document.getElementById("billBillingMonth")?.addEventListener("change", loadRentStatus);
+
     function calculateRoomRent() {
         const tenants = getSelectedRoomTenants();
         const mode = getBillMode();
@@ -1679,6 +1800,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const notice = document.getElementById("groupBillNotice");
 
         updateBillingTypeVisibility();
+
+        renderRentPeople(tenants);
 
         if (!tenants.length) {
             rentEl.value = "";
@@ -1689,23 +1812,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // Rent belongs to the ROOM: charged once on a full bill, divided equally on a split bill.
         const roomRent = Number(tenants[0].room_rent || 0);
-        rentEl.value = roomRent > 0 ? roomRent.toFixed(2) : "";
+        const rentOnBill = chargedRent(tenants);
+        rentEl.value = rentOnBill.toFixed(2);
         rentEl.readOnly = true;
         rentEl.title = "Taken from the room's rent";
 
         const electricity = Number(document.getElementById("billElectricity")?.value || 0);
         const maintenance = Number(document.getElementById("billMaintenance")?.value || 0);
         const other = Number(document.getElementById("billOther")?.value || 0);
-        const roomTotal = roomRent + electricity + maintenance + other;
+        const roomTotal = rentOnBill + electricity + maintenance + other;
         const sharedExtras = (electricity + maintenance + other) / tenants.length;
 
         if (notice && tenants.length > 1) {
             notice.classList.remove("d-none");
             if (mode === "full") {
-                notice.textContent = `Full room bill: ${fmtINR(roomTotal)} (room rent ${fmtINR(roomRent)} charged once, not per tenant, + charges). Any one tenant's verified payment settles the shared bill for all ${tenants.length} tenants.`;
+                notice.textContent = `Full room bill: ${fmtINR(roomTotal)} (rent ${fmtINR(rentOnBill)} charged once for the room, plus charges). Any one tenant's verified payment settles the shared bill for all ${tenants.length} tenants.`;
             } else {
-                const lines = tenants.map(t => `${t.full_name}: ${fmtINR(roomTotal / tenants.length)}`);
-                notice.textContent = `Split room bill. The room rent ${fmtINR(roomRent)} and all charges are divided equally: ${lines.join(' | ')}. Any roommate can also choose to pay the whole amount from the app.`;
+                const shares = rentShares(tenants);
+                const lines = tenants.map((t, i) => {
+                    const own = (chargesRent(t.id) ? shares[i] : 0) + sharedExtras;
+                    return `${t.full_name}: ${own > 0 ? fmtINR(own) : "no bill"}`;
+                });
+                notice.textContent = `Split room bill. Charges are divided equally and rent goes only to ticked tenants: ${lines.join(' | ')}.`;
             }
         } else if (notice) {
             notice.classList.add("d-none");
@@ -1831,8 +1959,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 btn.innerHTML = originalText;
                 return;
             }
-            if (!tenantIds.length || rent <= 0) {
-                showToast("Select a room with active tenants. If the rent is empty, set the room rent in PG Management.", "warning");
+            if (!tenantIds.length) {
+                showToast("Select a room with active tenants.", "warning");
                 LOADER.hide(btn);
                 btn.innerHTML = originalText;
                 return;
@@ -1844,6 +1972,12 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!roomTenants.length || tenantIds.length !== roomTenants.length) {
                 showToast("All active tenants in the selected room must be included.", "warning");
                 LOADER.hide(btn); btn.innerHTML = originalText; return;
+            }
+            if (billingMonth && rent + electricity + maintenance + other <= 0) {
+                showToast("There is nothing to bill. Include rent or enter a charge.", "warning");
+                LOADER.hide(btn);
+                btn.innerHTML = originalText;
+                return;
             }
             if (!billingMonth) {
                 showToast("Please select a billing month.", "warning");
@@ -1883,6 +2017,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 payment_ifsc_code: paymentIfsc,
                 payment_upi_id: paymentUpi,
                 bill_mode: billMode === "full" ? "group" : "split",
+                // Only send a choice once the paid status is known; otherwise the server decides.
+                ...(rentStatusLoaded ? {
+                    rent_excluded_tenant_ids: JSON.stringify(roomTenants.filter(t => !chargesRent(t.id)).map(t => t.id)),
+                    rent_override_tenant_ids: JSON.stringify(roomTenants.filter(t => statusOf(t.id).state !== "due" && chargesRent(t.id)).map(t => t.id))
+                } : {}),
                 ...(window.LKElec ? window.LKElec.payload() : {})
             };
             

@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" integrity="sha384-tViUnnbYAV00FLIhhi3v/dWt3Jxw4gZQcNoSCxCIFNJVCx7/D55/wXsrNIRANwdD" crossorigin="anonymous" rel="stylesheet">
-<link href="assets/css/style.css?v=20261227" rel="stylesheet">
+<link href="assets/css/style.css?v=20261230r" rel="stylesheet">
 <style>
   .verification-preview-img {
     max-width: 100%;
@@ -251,6 +251,14 @@
     padding: 0.4rem 0.6rem;
   }
 </style>
+<style>
+  .bill-rent-people { border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+  .bill-rent-people .brp-row { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; padding:.55rem .75rem; margin:0; cursor:pointer; }
+  .bill-rent-people .brp-row + .brp-row { border-top:1px solid var(--border); }
+  .bill-rent-people .brp-name { flex:1 1 160px; min-width:0; overflow-wrap:anywhere; }
+  .bill-rent-people .brp-state { font-size:.75rem; padding:.15rem .55rem; border-radius:999px; background:var(--lk-green-50); border:1px solid var(--border); }
+  .bill-rent-people .brp-state.is-paid { background:rgba(245,158,11,.16); border-color:rgba(245,158,11,.45); }
+</style>
 </head>
 <body>
 <div class="app-shell">
@@ -437,10 +445,11 @@
           
           <div class="mb-3">
             <label class="form-label">Amount (INR)</label>
-            <input type="number" class="form-control" id="cashAmount" placeholder="Enter amount" required min="1" step="1">
+            <input type="number" class="form-control" id="cashAmount" placeholder="Enter amount" required min="0.01" step="any">
           </div>
           
-          <div class="row g-3">
+          <div class="alert alert-info small d-none" id="cashNoRentNote">This bill has no rent on it, so the tenant's paid from / till dates stay as they are.</div>
+          <div class="row g-3" id="cashDateFields">
             <div class="col-6">
               <label class="form-label">Paid From</label>
               <input type="date" class="form-control" id="cashPaidFrom" required>
@@ -618,8 +627,19 @@
               <input type="month" class="form-control" id="billBillingMonth" required>
               <small class="text-muted-soft">Multiple bills are allowed. Previous unpaid bills remain outstanding and are added to the tenant's total balance.</small>
             </div>
-            <div class="col-6"><label class="form-label">Rent (INR)</label><input type="number" class="form-control" id="billRent" required min="1" step="0.01" readonly>
-                <small class="text-muted-soft">The selected room's rent (set in the tenant form or PG Management).</small></div>
+            <div class="col-12" id="billRentBox">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
+                <label class="form-label mb-0" for="billRent">Rent (INR)</label>
+                <div class="form-check mb-0">
+                  <input class="form-check-input" type="checkbox" id="billIncludeRent" checked>
+                  <label class="form-check-label small fw-semibold" for="billIncludeRent">Include rent in this bill</label>
+                </div>
+              </div>
+              <input type="number" class="form-control" id="billRent" step="any" readonly>
+              <small class="text-muted-soft d-block mt-1" id="billRentHelp">The selected room's rent (set in the tenant form or PG Management).</small>
+              <div id="billRentPeople" class="bill-rent-people mt-2 d-none" aria-live="polite"></div>
+            </div>
+            <div class="col-12 d-none" id="billMeterHistory"></div>
             <div class="col-12" id="elecBox">
               <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
                 <label class="form-label mb-0" id="billElectricityLabel">Electricity bill (INR)</label>
@@ -642,7 +662,7 @@
                 </div>
                 <div id="elecResult" class="small mt-2"></div>
               </div>
-              <input type="number" class="form-control" id="billElectricity" value="0" min="0" step="1">
+              <input type="number" class="form-control" id="billElectricity" value="0" min="0" step="any">
               <small class="text-muted-soft d-block mt-1" id="elecNote"></small>
             </div>
             
@@ -661,8 +681,8 @@
               <small class="text-muted-soft d-block mt-1">Upload 1 or 2 photos of the electricity meter reading</small>
             </div>
             
-            <div class="col-6"><label class="form-label" id="billMaintenanceLabel">Maintenance fee (INR)</label><input type="number" class="form-control" id="billMaintenance" value="0" min="0" step="1"></div>
-            <div class="col-6"><label class="form-label" id="billOtherLabel">Other charges (INR)</label><input type="number" class="form-control" id="billOther" value="0" min="0" step="1"></div>
+            <div class="col-6"><label class="form-label" id="billMaintenanceLabel">Maintenance fee (INR)</label><input type="number" class="form-control" id="billMaintenance" value="0" min="0" step="any"></div>
+            <div class="col-6"><label class="form-label" id="billOtherLabel">Other charges (INR)</label><input type="number" class="form-control" id="billOther" value="0" min="0" step="any"></div>
             <div class="col-12"><label class="form-label">Other charges explanation</label><textarea class="form-control" id="billOtherNote" rows="2" placeholder="Explain what these other charges are for (shown to the tenant)"></textarea></div>
             <div class="col-12"><hr></div>
             <div class="col-12"><label class="form-label fw-bold">Total Amount: <span id="billTotalDisplay">₹0</span></label></div>
@@ -730,8 +750,8 @@
             <div class="fw-semibold" id="editBillTenantLabel">—</div>
           </div>
           <div class="row g-3">
-            <div class="col-6"><label class="form-label">Rent (INR)</label><input type="number" class="form-control" id="editBillRent" required min="0" step="1"></div>
-            <div class="col-6"><label class="form-label">Electricity bill (INR)</label><input type="number" class="form-control" id="editBillElectricity" value="0" min="0" step="1"></div>
+            <div class="col-6"><label class="form-label">Rent (INR)</label><input type="number" class="form-control" id="editBillRent" required min="0" step="any"></div>
+            <div class="col-6"><label class="form-label">Electricity bill (INR)</label><input type="number" class="form-control" id="editBillElectricity" value="0" min="0" step="any"></div>
             <div class="col-12">
               <label class="form-label">Meter Images (optional, up to 2 — replaces existing if uploaded)</label>
               <div id="editExistingMeters" class="mb-1"></div>
@@ -748,8 +768,8 @@
               <input type="file" id="editMeterUploadInput" class="d-none" accept="image/*" multiple>
               <div id="editMeterPreview" class="mt-2 d-none d-flex flex-wrap gap-2 align-items-start"></div>
             </div>
-            <div class="col-6"><label class="form-label">Maintenance fee (INR)</label><input type="number" class="form-control" id="editBillMaintenance" value="0" min="0" step="1"></div>
-            <div class="col-6"><label class="form-label">Other charges (INR)</label><input type="number" class="form-control" id="editBillOther" value="0" min="0" step="1"></div>
+            <div class="col-6"><label class="form-label">Maintenance fee (INR)</label><input type="number" class="form-control" id="editBillMaintenance" value="0" min="0" step="any"></div>
+            <div class="col-6"><label class="form-label">Other charges (INR)</label><input type="number" class="form-control" id="editBillOther" value="0" min="0" step="any"></div>
             <div class="col-12"><label class="form-label">Other charges explanation</label><textarea class="form-control" id="editBillOtherNote" rows="2" placeholder="Explain what these other charges are for (shown to the tenant)"></textarea></div>
             <div class="col-12"><hr></div>
             <div class="col-12"><label class="form-label fw-bold">Total Amount: <span id="editBillTotalDisplay">₹0</span></label></div>
@@ -885,10 +905,11 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
 <script src="assets/js/ui.js?v=20261227"></script>
-<script src="assets/js/api.js?v=20261229q"></script>
+<script src="assets/js/api.js?v=20261230r"></script>
 <script src="assets/js/auth.js?v=20261226"></script>
 <script src="assets/js/layout.js?v=20261226"></script>
-<script src="assets/js/pages/bills.js?v=20261231"></script>
+<script src="assets/js/pages/meter-history.js?v=20261230r"></script>
+<script src="assets/js/pages/bills.js?v=20261230r"></script>
 <script src="assets/js/pages/bills-electricity.js?v=20261223"></script>
 </body>
 </html>

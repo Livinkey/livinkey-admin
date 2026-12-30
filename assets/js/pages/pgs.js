@@ -117,7 +117,18 @@ TERMS & CONDITIONS
         `).join("");
     }
 
+    /** Suggestions for the City box: common cities plus those already used. */
+    function refreshCityList() {
+        const list = document.getElementById("pCityList");
+        if (!list) return;
+        const seen = new Map();
+        [...pgData.map(p => p.city), 'Phagwara', 'Delhi', 'Noida', 'Gurugram', 'Bengaluru']
+            .forEach(c => { const name = String(c || '').trim(); if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name); });
+        list.innerHTML = [...seen.values()].map(c => `<option value="${lkEsc(c)}"></option>`).join('');
+    }
+
     function renderGrid(search = "") {
+        refreshCityList();
         const prep = LKSearch.prepare(search);
         const statusQs = new URLSearchParams(window.location.search).get('status');
         let filtered = pgData.filter(p => {
@@ -152,6 +163,7 @@ TERMS & CONDITIONS
                     <div class="d-flex justify-content-between align-items-start mb-2">
                         <div>
                             <div class="fw-bold h6 mb-0">${lkEsc(p.name || '—')}</div>
+                            ${p.city ? `<span class="chip chip-green me-1"><i class="bi bi-geo-alt me-1"></i>${lkEsc(p.city)}</span>` : ''}
                             <div class="small text-muted-soft">${lkEsc(p.location || '—')}</div>
                         </div>
                         <span class="chip ${chipClass}">${status}</span>
@@ -214,7 +226,7 @@ TERMS & CONDITIONS
             const p = res.data;
             document.getElementById("pgDetailName").textContent = p.name || 'PG Detail';
             
-            let html = `<p class="text-muted-soft small mb-3">${lkEsc(p.location || '—')}</p>`;
+            let html = `<p class="text-muted-soft small mb-3">${p.city ? `<strong>${lkEsc(p.city)}</strong> · ` : ''}${lkEsc(p.location || '—')}</p>`;
             html += `<div class="row g-2 small mb-3">`;
             html += `<div class="col-6"><span class="text-muted-soft">Rent:</span> <strong>${fmtINR(p.rent || 0)}/month</strong></div>`;
             html += `<div class="col-6"><span class="text-muted-soft">Security Fee:</span> <strong>${fmtINR(p.security_fee || 0)}</strong></div>`;
@@ -529,11 +541,11 @@ TERMS & CONDITIONS
                                        onchange="updateRoomCapacity(${index}, ${roomIndex}, this.value)">
                                 <span class="text-muted-soft">Rent:</span>
                                 <input type="number" class="form-control form-control-sm room-rent" style="width:80px;" 
-                                       value="${room.rent || 10000}" min="0" step="100"
+                                       value="${room.rent ?? ''}" min="0" step="any" inputmode="decimal" placeholder="PG rent"
                                        onchange="updateRoomRent(${index}, ${roomIndex}, this.value)">
                                 <span class="text-muted-soft">Security:</span>
                                 <input type="number" class="form-control form-control-sm" style="width:90px;"
-                                       value="${room.security ?? ''}" min="0" step="100" placeholder="PG default"
+                                       value="${room.security ?? ''}" min="0" step="any" inputmode="decimal" placeholder="PG default"
                                        onchange="updateRoomSecurity(${index}, ${roomIndex}, this.value)">
                                 <button type="button" class="btn-remove-room" onclick="removeRoom(${index}, ${roomIndex})" title="Remove room">
                                     <i class="bi bi-x-lg"></i>
@@ -555,13 +567,19 @@ TERMS & CONDITIONS
         return names[index] || `${index + 1}th Floor`;
     }
 
+    /** New rooms start with the PG's base rent (blank while it has not been typed yet). */
+    function defaultRoomRent() {
+        const v = String(document.getElementById("pRent")?.value ?? "").trim();
+        return v === "" ? null : Number(v);
+    }
+
     window.addRoomToFloor = function(floorIndex) {
         const floor = floorData[floorIndex];
         if (!floor) return;
         const existingNumbers = floor.rooms.map(r => parseInt(r.roomNo) || 0);
         const maxNum = existingNumbers.length > 0 ? Math.max(...existingNumbers) : 100 + floorIndex * 100;
         const nextNum = maxNum + 1;
-        floor.rooms.push({ roomNo: String(nextNum), capacity: 2, occupants: [], rent: 10000 });
+        floor.rooms.push({ roomNo: String(nextNum), capacity: 2, occupants: [], rent: defaultRoomRent() });
         renderFloors();
     };
 
@@ -596,7 +614,7 @@ TERMS & CONDITIONS
 
     window.updateRoomRent = function(floorIndex, roomIndex, value) {
         const room = floorData[floorIndex].rooms[roomIndex];
-        if (room) { room.rent = Math.max(0, parseInt(value) || 0); }
+        if (room) { room.rent = String(value).trim() === '' ? null : Math.max(0, Number(value) || 0); }
     };
 
     document.getElementById("applyFloorsBtn")?.addEventListener("click", function() {
@@ -660,9 +678,10 @@ TERMS & CONDITIONS
             document.getElementById("pgId").value = p.id;
             document.getElementById("pName").value = p.name || '';
             document.getElementById("pLocation").value = p.location || '';
+            document.getElementById("pCity").value = p.city || '';
             document.getElementById("pFloors").value = p.number_of_floors || 1;
-            document.getElementById("pRent").value = p.rent || '';
-            document.getElementById("pSecurityFee").value = p.security_fee || '';
+            document.getElementById("pRent").value = p.rent ?? '';
+            document.getElementById("pSecurityFee").value = p.security_fee ?? '';
             document.getElementById("pPaymentBankName").value = p.payment_bank_name || '';
             document.getElementById("pPaymentHolderName").value = p.payment_account_holder_name || '';
             document.getElementById("pPaymentAccountNumber").value = p.payment_account_number || '';
@@ -698,7 +717,7 @@ TERMS & CONDITIONS
                         rooms: rooms.map(r => ({
                             roomNo: r.room_number,
                             capacity: r.capacity || 2,
-                            rent: r.rent || p.rent || 10000,
+                            rent: r.rent ?? null,
                             security: r.security_fee ?? null
                         }))
                     });
@@ -745,8 +764,8 @@ TERMS & CONDITIONS
                 LOADER.hide(btn);
                 return;
             }
-            if (rent <= 0) {
-                showToast("Please enter a valid base rent amount.", "warning");
+            if (String(document.getElementById("pRent").value).trim() === "" || rent < 0) {
+                showToast("Please enter the base rent (0 or more).", "warning");
                 LOADER.hide(btn);
                 return;
             }
@@ -786,7 +805,7 @@ TERMS & CONDITIONS
                     rooms: floor.rooms.map(room => ({
                         room_number: String(room.roomNo || room.room_number || `R${101 + Math.floor(Math.random() * 100)}`),
                         capacity: parseInt(room.capacity) || 2,
-                        rent: parseFloat(room.rent) || rent,
+                        rent: room.rent === null || room.rent === undefined || room.rent === '' ? rent : Number(room.rent),
                         security_fee: room.security ?? null
                     }))
                 };
@@ -795,6 +814,7 @@ TERMS & CONDITIONS
             const data = {
                 name: name,
                 location: location,
+                city: document.getElementById("pCity").value.trim(),
                 number_of_floors: floors,
                 rent: rent,
                 security_fee: securityFee,

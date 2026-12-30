@@ -491,7 +491,7 @@
           <div class="d-flex align-items-center gap-2">
             <div class="table-search">
               <i class="bi bi-search"></i>
-              <input type="text" class="form-control" style="width:220px;" id="pgSearch" placeholder="Search by name or location">
+              <input type="text" class="form-control" style="width:220px;" id="pgSearch" placeholder="Search name, city or location">
             </div>
             <button class="btn-fab" data-bs-toggle="modal" data-bs-target="#addPgModal" title="Add PG"><i class="bi bi-plus-lg"></i></button>
           </div>
@@ -521,6 +521,12 @@
               <input class="form-control" id="pName" required placeholder="e.g. Alishan PG">
             </div>
             <div class="col-md-6">
+              <label class="form-label" for="pCity">City</label>
+              <input class="form-control" id="pCity" list="pCityList" maxlength="80" autocomplete="off" placeholder="e.g. Phagwara, Delhi, Noida">
+              <datalist id="pCityList"></datalist>
+              <div class="form-text">Visitors can filter PGs by city in the app and website.</div>
+            </div>
+            <div class="col-12">
               <label class="form-label">Location *</label>
               <input class="form-control" id="pLocation" required placeholder="Full address">
             </div>
@@ -531,14 +537,14 @@
             <div class="col-md-6">
               <label class="form-label">Base Rent (INR) *</label>
               <div class="rent-field-wrapper">
-                <input type="number" class="form-control" id="pRent" required min="0" step="100" placeholder="e.g. 10000">
+                <input type="number" class="form-control" id="pRent" required min="0" step="any" inputmode="decimal" placeholder="e.g. 10000">
                 <span class="text-muted-soft small">per month</span>
               </div>
               <div class="text-muted-soft small mt-1">This is the standard rent for this PG. Individual room rents can be different.</div>
             </div>
             <div class="col-md-6">
               <label class="form-label">Security Fee (INR)</label>
-              <input type="number" class="form-control" id="pSecurityFee" min="0" step="100" placeholder="e.g. 5000">
+              <input type="number" class="form-control" id="pSecurityFee" min="0" step="any" inputmode="decimal" placeholder="e.g. 5000">
               <div class="text-muted-soft small mt-1">Optional security deposit amount for this PG.</div>
             </div>
           </div>
@@ -789,11 +795,11 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
 <script src="assets/js/ui.js?v=20261227"></script>
-<script src="assets/js/api.js?v=20261229q"></script>
+<script src="assets/js/api.js?v=20261230r"></script>
 <script src="assets/js/auth.js?v=20261226"></script>
 <script src="assets/js/layout.js?v=20261226"></script>
 <script src="assets/js/pg-extras.js?v=20261223"></script>
 <script src="assets/js/sig-editor.js?v=20261223"></script>
-<script src="assets/js/pages/pgs.js?v=20261230"></script>
+<script src="assets/js/pages/pgs.js?v=20261230r"></script>
 </body>
 </html>
