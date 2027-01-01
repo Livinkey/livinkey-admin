@@ -150,6 +150,8 @@ document.addEventListener("DOMContentLoaded", () => {
             _display_type: _method === 'cash' ? 'Cash Payment' : _method === 'proof' ? 'Payment Proof' : 'Online Payment',
             _own: Number(p.tenant_id) === Number(tenant.id),   // the tenant who actually made it
             tenant_name: tenant.full_name,
+            tenant_email: tenant.email,
+            tenant_phone: tenant.phone,
             tenant_id: tenant.id,
             pg_name: tenant.pg_name || 'N/A',
             pg_id: tenant.pg_id,
@@ -241,42 +243,48 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         empty.classList.add("d-none");
 
-        // Tenant identity is essential on the Payments page.
-        // Always show it, even when the current filter contains only one tenant.
-        const showTenantColumn = true;
-
-        // Check if we're showing multiple PGs
-        const showPgColumn = new Set(transactions.map(t => t.pg_id)).size > 1;
-
         container.innerHTML = `
-        <table class="data-table">
+        <table class="data-table lk-pro tenants-v2 bills-v2">
             <thead><tr>
-                ${showPgColumn ? '<th>PG</th>' : ''}
-                ${showTenantColumn ? '<th>Tenant</th>' : ''}
-                <th>Room</th>
-                <th>Bill ID</th>
-                <th>Type</th>
-                <th>Amount</th>
-                <th>Gateway/Method</th>
-                <th>Transaction ID</th>
+                <th>Tenant</th>
+                <th>Stay</th>
+                <th>Payment</th>
+                <th>Reference</th>
                 <th>Status</th>
-                <th>Date</th>
                 <th class="text-end">Actions</th>
             </tr></thead>
             <tbody>
                 ${transactions.map(t => `
                 <tr>
-                    ${showPgColumn ? `<td><strong>${lkEsc(t.pg_name || 'N/A')}</strong></td>` : ''}
-                    ${showTenantColumn ? `<td><strong>${lkEsc(t.tenant_name || 'N/A')}</strong><div class="small text-muted-soft">ID: ${t.tenant_id || 'N/A'}</div></td>` : ''}
-                    <td>${t.room_number ? `Room ${lkEsc(t.room_number)}` : 'N/A'}</td>
-                    <td>#${t.bill_id || 'N/A'}</td>
-                    <td><span class="chip ${t._method === 'cash' ? 'chip-amber' : t._method === 'proof' ? 'chip-gray' : 'chip-blue'}">${t._display_type || 'N/A'}</span></td>
-                    <td>${fmtINR(t.amount || t.amount_paid || 0)}</td>
-                    <td><span class="chip chip-gray">${lkEsc(t.payment_method || t._method)}</span></td>
-                    <td><code class="small">${lkEsc(t.transaction_id || 'N/A')}</code></td>
-                    <td>${getPaymentStatusBadge(t._status)}</td>
-                    <td>${formatDateTime(t.created_at)}</td>
-                    <td class="text-end">
+                    <td data-label="Tenant">
+                        <div class="person">
+                            <span class="avatar-circle" aria-hidden="true">${lkEsc(String(t.tenant_name || '?').trim().split(/\s+/).slice(0, 2).map(w => w.charAt(0).toUpperCase()).join(''))}</span>
+                            <div class="person-body cell-stack">
+                                <span class="cs-main">${lkEsc(t.tenant_name || '—')}</span>
+                                <span class="cs-sub ellip" title="${lkEsc(t.tenant_email || '')}"><i class="bi bi-envelope"></i> ${lkEsc(t.tenant_email || '—')}</span>
+                                <span class="cs-sub"><i class="bi bi-telephone"></i> ${lkEsc(t.tenant_phone || '—')}</span>
+                            </div>
+                        </div>
+                    </td>
+                    <td data-label="Stay"><div class="cell-stack">
+                        <span class="cs-main">${lkEsc(t.pg_name || '—')}</span>
+                        <span class="cs-sub"><i class="bi bi-door-closed"></i> Room ${lkEsc(t.room_number || '—')}</span>
+                        ${t.billing_month ? `<span class="cs-sub"><i class="bi bi-calendar3"></i> ${lkEsc(t.billing_month)}</span>` : ''}
+                    </div></td>
+                    <td data-label="Payment"><div class="cell-stack">
+                        <span class="cs-main">${fmtINR(t.amount || t.amount_paid || 0)}</span>
+                        <div class="cell-chips"><span class="chip ${t._method === 'cash' ? 'chip-amber' : t._method === 'proof' ? 'chip-gray' : 'chip-blue'}">${t._display_type}</span></div>
+                        <span class="cs-sub">${lkEsc(t.payment_method || t._method)}</span>
+                    </div></td>
+                    <td data-label="Reference"><div class="cell-stack">
+                        <span class="cs-main">Bill #${lkEsc(t.bill_id || 'N/A')}</span>
+                        <span class="cs-sub"><code>${lkEsc(t.transaction_id || 'N/A')}</code></span>
+                    </div></td>
+                    <td data-label="Status"><div class="cell-stack">
+                        <div class="cell-chips">${getPaymentStatusBadge(t._status)}</div>
+                        <span class="cs-sub">${formatDateTime(t.created_at)}</span>
+                    </div></td>
+                    <td class="text-end col-actions" data-label="Actions">
                         ${t._status === 'success' ? `<button class="btn-icon" title="View Receipt" onclick="viewReceipt('${t.id}', '${t._type}')"><i class="bi bi-receipt"></i></button>` : '—'}
                     </td>
                 </tr>

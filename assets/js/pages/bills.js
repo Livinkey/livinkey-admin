@@ -519,27 +519,36 @@ document.addEventListener("DOMContentLoaded", () => {
 
             return `
                 <tr>
-                    <td>
-                        <span class="fw-semibold">${lkEsc(p.tenant_name || '—')}</span>
-                        <div class="small text-muted-soft">${lkEsc(p.tenant_email || '—')}</div>
+                    <td data-label="Tenant">
+                        <div class="person">
+                            <span class="avatar-circle" aria-hidden="true">${lkEsc(String(p.tenant_name || '?').trim().split(/\s+/).slice(0, 2).map(w => w.charAt(0).toUpperCase()).join(''))}</span>
+                            <div class="person-body cell-stack">
+                                <span class="cs-main">${lkEsc(p.tenant_name || '—')}</span>
+                                <span class="cs-sub ellip" title="${lkEsc(p.tenant_email || '')}"><i class="bi bi-envelope"></i> ${lkEsc(p.tenant_email || '—')}</span>
+                                <span class="cs-sub"><i class="bi bi-telephone"></i> ${lkEsc(p.tenant_phone || '—')}</span>
+                            </div>
+                        </div>
                     </td>
-                    <td>${lkEsc(p.pg_name || '—')}</td>
-                    <td>${lkEsc(p.room_number || '—')}</td>
-                    <td>
+                    <td data-label="Stay"><div class="cell-stack">
+                        <span class="cs-main">${lkEsc(p.pg_name || '—')}</span>
+                        <span class="cs-sub"><i class="bi bi-door-closed"></i> Room ${lkEsc(p.room_number || '—')}</span>
+                        ${p.billing_month ? `<span class="cs-sub"><i class="bi bi-calendar3"></i> ${lkEsc(p.billing_month)}</span>` : ''}
+                    </div></td>
+                    <td data-label="Amount">
                         <span class="fw-semibold">₹${(p.amount_paid || 0).toLocaleString('en-IN')}</span>
                         <div class="small ${billTotalClass}">of ${billTotalDisplay}</div>
                     </td>
-                    <td>
+                    <td data-label="Transaction ID">
                         <code class="small">${lkEsc(p.transaction_id || '—')}</code>
                     </td>
-                    <td>
+                    <td data-label="Proof">
                         ${p.proof_url ? `<img src="${p.proof_url}" alt="Proof" style="width:50px;height:40px;object-fit:cover;border-radius:4px;cursor:pointer;" onclick="previewProof('${p.id}')">` : '—'}
                     </td>
-                    <td>
-                        <span class="status-badge ${statusColors[p.status] || 'status-pending'}">${statusLabels[p.status] || p.status}</span>
-                    </td>
-                    <td>${p.created_at ? formatDate(p.created_at) : '—'}</td>
-                    <td class="text-end">
+                    <td data-label="Status"><div class="cell-stack">
+                        <div class="cell-chips"><span class="status-badge ${statusColors[p.status] || 'status-pending'}">${statusLabels[p.status] || p.status}</span></div>
+                        <span class="cs-sub">${p.created_at ? formatDate(p.created_at) : '—'}</span>
+                    </div></td>
+                    <td class="text-end col-actions" data-label="Actions">
                         ${isPending && canEditBills ? `
                             <button class="btn-icon me-1" title="Verify" onclick="previewProof('${p.id}')" style="color:var(--success);border-color:var(--success);">
                                 <i class="bi bi-check-lg"></i>
