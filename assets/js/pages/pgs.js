@@ -170,7 +170,7 @@ TERMS & CONDITIONS
                     </div>
                     ${coverImage ? `
                     <div style="margin-top:0.5rem;margin-bottom:0.5rem;">
-                        <img src="${coverImage}" alt="${p.name}" style="width:100%;height:120px;object-fit:cover;border-radius:8px;">
+                        <img loading="lazy" decoding="async" src="${coverImage}" alt="${p.name}" style="width:100%;height:120px;object-fit:cover;border-radius:8px;">
                     </div>` : `
                     <div style="margin-top:0.5rem;margin-bottom:0.5rem;background:var(--bg);height:120px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);">
                         <i class="bi bi-image" style="font-size:2rem;"></i>

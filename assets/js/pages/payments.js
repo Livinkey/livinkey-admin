@@ -51,7 +51,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 populateTenantDropdown();
                 populatePaymentRoomFilter();
                 // Load all tenants by default
-                await loadAllTenantsPaymentHistory(pgId);
+                await loadAllTenantsPaymentHistory(pgId, tenants);
             }
         } catch (error) {
             console.error("Error loading tenants:", error);
@@ -76,40 +76,60 @@ document.addEventListener("DOMContentLoaded", () => {
         select.value = current;
     }
 
+    // Payment history of many tenants in a few requests (500 tenants each).
+    // An API that has not been updated yet answers 404: then ask tenant by tenant, 6 at a time.
+    async function fetchHistories(list) {
+        if (!list.length) return [];
+        try {
+            const chunks = [];
+            for (let i = 0; i < list.length; i += 500) chunks.push(list.slice(i, i + 500));
+            const answers = await Promise.all(chunks.map(c => API.payments.historyBulk(c.map(t => t.id))));
+            const data = Object.assign({}, ...answers.map(a => a.data));
+            return list.map(tenant => ({ tenant, res: { success: true, data: data[tenant.id] || {} } }));
+        } catch (error) {
+            if (!error || error.status !== 404) throw error;
+            const out = new Array(list.length);
+            let next = 0;
+            await Promise.all(Array.from({ length: Math.min(6, list.length) }, async () => {
+                while (next < list.length) {
+                    const i = next++;
+                    out[i] = await API.payments.history(list[i].id)
+                        .then(res => ({ tenant: list[i], res }))
+                        .catch(err => ({ tenant: list[i], res: null, err }));
+                }
+            }));
+            return out;
+        }
+    }
+
     // ============================================
     // LOAD ALL TENANTS PAYMENT HISTORY
     // ============================================
-    async function loadAllTenantsPaymentHistory(pgId = null) {
+    async function loadAllTenantsPaymentHistory(pgId = null, known = null) {
         if (isLoadingAll) return;
         isLoadingAll = true;
         
         try {
-            const params = { role: 'tenant' };
-            if (pgId && pgId !== "all") {
-                params.pg_id = pgId;
+            let allTenants = known;
+            if (!allTenants) {
+                const params = { role: 'tenant' };
+                if (pgId && pgId !== "all") {
+                    params.pg_id = pgId;
+                }
+                const tenantsRes = await API.tenants.getAll(params);
+                if (!tenantsRes.success) {
+                    showToast("Failed to load tenants", "danger");
+                    isLoadingAll = false;
+                    return;
+                }
+                allTenants = tenantsRes.data || [];
             }
-            
-            const tenantsRes = await API.tenants.getAll(params);
-            if (!tenantsRes.success) {
-                showToast("Failed to load tenants", "danger");
-                isLoadingAll = false;
-                return;
-            }
-            
-            const allTenants = tenantsRes.data || [];
             let allTxns = [];
             
             // Show loading state
             PAGE_LOADER.element(document.getElementById("paymentHistoryWrap"), "Loading all transactions...");
             
-            // Load payments for each tenant in parallel
-            const promises = allTenants.map(tenant => 
-                API.payments.history(tenant.id)
-                    .then(res => ({ tenant, res }))
-                    .catch(err => ({ tenant, res: null, err }))
-            );
-            
-            const results = await Promise.all(promises);
+            const results = await fetchHistories(allTenants);
             
             results.forEach(({ tenant, res }) => {
                 if (res && res.success && res.data) {
@@ -654,10 +674,19 @@ document.addEventListener("DOMContentLoaded", () => {
     // INIT
     // ============================================
     async function init() {
-        await loadPgs();
-        await loadTenants("all");
+        await Promise.all([loadPgs(), loadTenants("all")]);
+    }
+
+    // Refreshing keeps the chosen PG and tenant.
+    async function reload() {
+        const pg = selectedPgId || "all", tenant = selectedTenantId;
+        await Promise.all([loadPgs(), loadTenants(pg)]);
+        const pgSelect = document.getElementById("paymentPgFilter");
+        if (pgSelect) pgSelect.value = pg;
+        const tenantSelect = document.getElementById("paymentTenantFilter");
+        if (tenant && tenantSelect) { tenantSelect.value = tenant; await loadPaymentHistory(tenant); }
     }
     
-    LKUI.onRefresh(() => init());
+    LKUI.onRefresh(() => reload());
     init();
 });

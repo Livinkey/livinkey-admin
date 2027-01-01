@@ -71,26 +71,24 @@ document.addEventListener("DOMContentLoaded", () => {
         PAGE_LOADER.hideEmpty("documentsEmpty");
         PAGE_LOADER.element(document.getElementById("docStats"), "Loading stats...");
         try {
-            const params = { tenant_status: currentStatusFilter };
+            // One request for everything; the status chips and the current list are worked out here
+            // (this used to download the list six times).
+            const params = { tenant_status: 'all' };
             if (currentPgFilter !== "all") params.pg_id = currentPgFilter;
+            const everything = await API.documents.admin.getAll(params);
+            const rows = (everything.success && everything.data) || [];
 
-            // Load status counts in parallel (for filter chips)
-            const [res, activeRes, inactiveRes, archivedRes, checkedRes, allRes] = await Promise.all([
-                API.documents.admin.getAll(params),
-                API.documents.admin.getAll({ tenant_status: 'active', ...(currentPgFilter !== 'all' ? { pg_id: currentPgFilter } : {}) }),
-                API.documents.admin.getAll({ tenant_status: 'inactive', ...(currentPgFilter !== 'all' ? { pg_id: currentPgFilter } : {}) }),
-                API.documents.admin.getAll({ tenant_status: 'archived', ...(currentPgFilter !== 'all' ? { pg_id: currentPgFilter } : {}) }),
-                API.documents.admin.getAll({ tenant_status: 'checked_out', ...(currentPgFilter !== 'all' ? { pg_id: currentPgFilter } : {}) }),
-                API.documents.admin.getAll({ tenant_status: 'all', ...(currentPgFilter !== 'all' ? { pg_id: currentPgFilter } : {}) })
-            ]);
-
-            statusStats = {
-                active: (activeRes.success && activeRes.data) ? activeRes.data.length : 0,
-                inactive: (inactiveRes.success && inactiveRes.data) ? inactiveRes.data.length : 0,
-                archived: (archivedRes.success && archivedRes.data) ? archivedRes.data.length : 0,
-                checked_out: (checkedRes.success && checkedRes.data) ? checkedRes.data.length : 0,
-                all: (allRes.success && allRes.data) ? allRes.data.length : 0
+            const state = (d) => String(d.tenant_status || 'active').toLowerCase();
+            const off = (d) => d.is_active !== null && d.is_active !== undefined && Number(d.is_active) === 0;
+            const byStatus = {
+                all: () => true,
+                active: (d) => state(d) === 'active' && !off(d),
+                inactive: (d) => state(d) === 'archived' || state(d) === 'checked_out' || off(d),
+                archived: (d) => state(d) === 'archived',
+                checked_out: (d) => state(d) === 'checked_out'
             };
+            Object.keys(byStatus).forEach(k => { statusStats[k] = rows.filter(byStatus[k]).length; });
+            const res = { success: everything.success, message: everything.message, data: rows.filter(byStatus[currentStatusFilter] || byStatus.active) };
             renderStatusFilter();
 
             if (res.success) {
@@ -303,7 +301,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 (d.document_type === 'agreement' && !url.match(/\.(jpg|jpeg|png|gif|webp|bmp)(\?|$)/i));
             const thumbHtml = isPdf
                 ? `<div style="height:160px;display:flex;align-items:center;justify-content:center;background:#1a1a1a;cursor:pointer;" onclick="previewDocument('${d.id}')"><i class="bi bi-file-earmark-pdf" style="font-size:3rem;color:#e74c3c;"></i></div>`
-                : `<img src="${d.document_url || 'https://placehold.co/300x160/E1E8D8/7C8A76?text=' + encodeURIComponent(docLabel)}" alt="${docLabel}" style="height:160px;cursor:pointer;object-fit:cover;width:100%;" onclick="previewDocument('${d.id}')" onerror="this.onerror=null;this.src='https://placehold.co/300x160/E1E8D8/7C8A76?text='+encodeURIComponent('${docLabel.replace(/'/g, "\\'")}');">`;
+                : `<img loading="lazy" decoding="async" src="${d.document_url || 'https://placehold.co/300x160/E1E8D8/7C8A76?text=' + encodeURIComponent(docLabel)}" alt="${docLabel}" style="height:160px;cursor:pointer;object-fit:cover;width:100%;" onclick="previewDocument('${d.id}')" onerror="this.onerror=null;this.src='https://placehold.co/300x160/E1E8D8/7C8A76?text='+encodeURIComponent('${docLabel.replace(/'/g, "\\'")}');">`;
             return `
             <div class="col-md-4 col-lg-3 doc-card-wrapper ${isSelected ? 'selected' : ''}" data-id="${d.id}">
                 <input type="checkbox" class="doc-checkbox" ${isSelected ? 'checked' : ''} onchange="toggleDocSelection('${d.id}')">

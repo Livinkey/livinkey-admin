@@ -121,30 +121,109 @@ function _dataVer() { try { return localStorage.getItem('lk_dataver') || '0'; } 
 function _ssGet(e) {
     try { const h = JSON.parse(sessionStorage.getItem(_ssKey(e))); return h && h.ver === _dataVer() && Date.now() - h.at < GET_CACHE_TTL ? h : null; } catch (_) { return null; }
 }
-function _clearCaches() {
-    try { localStorage.setItem('lk_dataver', Date.now() + '-' + Math.random()); } catch (_) {}
-    _inflight.clear();
-    _getCache.clear();
-    try { Object.keys(sessionStorage).filter(k => k.startsWith('lkc:')).forEach(k => sessionStorage.removeItem(k)); } catch (_) {}
-}
+// ============ INSTANT PAGES (show the saved copy, then check the server) ============
+// When a page opens, lists it has shown before appear at once from this tab's saved copy. The same
+// requests are sent to the server in the background and the page repaints if anything changed.
+// Safety rules: only while the person has not clicked or typed on this page (so edit forms always get
+// fresh data), never after a write (the data version changes), never on a manual reload.
+const SWR_TTL = 10 * 60 * 1000;
+const SWR_PREFIXES = ['/admins', '/tenants', '/pgs', '/bills', '/documents', '/guests', '/maintenance', '/feedbacks',
+    '/checkouts', '/expenses', '/payments/history', '/receipts', '/stories/admin', '/activity-logs',
+    '/admin-notifications', '/livinkey-ads', '/livinkey-notices', '/electricity/readings'];
+const SWR_NEVER = /(download|\/view|\/link|next-number|settings|preview|prefill|search|\/pdf|system-health|otp|token)/i;
+let _userActed = false;
+['pointerdown', 'keydown'].forEach(t => window.addEventListener(t, () => { _userActed = true; }, { capture: true, passive: true }));
+const _isReload = (() => { try { return performance.getEntriesByType('navigation')[0].type === 'reload'; } catch (_) { return false; } })();
+const _fresh = new Map();     // endpoint -> { at, body } just fetched, used by the repaint
+let _pending = 0, _changed = false, _failed = false;
 
-async function apiRequest(endpoint, method, data = null, isFormData = false) {
-    if (method === 'GET') {
-        if (!_getCache.has(endpoint) && _cacheable(endpoint, method)) { const s = _ssGet(endpoint); if (s) _getCache.set(endpoint, s); }
-        const hit = _getCache.get(endpoint);
-        if (hit && hit.ver === _dataVer() && Date.now() - hit.at < GET_CACHE_TTL && _cacheable(endpoint, method)) return hit.value;
-        if (_inflight.has(endpoint)) return _inflight.get(endpoint);   // de-duplicate parallel identical GETs
-        const ver = _dataVer();   // version when this read STARTED
-        const p = window.__lkTrack(_apiRequest(endpoint, method, data, isFormData)).then(res => {
-            if (res && res.success && _cacheable(endpoint, method)) {
+const _swrAllowed = (e) => SWR_PREFIXES.some(p => e === p || e.startsWith(p + '/') || e.startsWith(p + '?')) && !SWR_NEVER.test(e);
+const _swrKey = (e) => 'lks:' + String(localStorage.getItem('lk_token') || '').slice(-16) + ':' + e;
+const _comparable = (s) => s.replace(/"(generated_at|checked_at|server_time|timestamp)":("[^"]*"|\d+),?/g, '');
+
+function _swrRead(e) {
+    try { const h = JSON.parse(sessionStorage.getItem(_swrKey(e))); return h && h.ver === _dataVer() && Date.now() - h.at < SWR_TTL ? h : null; } catch (_) { return null; }
+}
+function _swrSave(e, body, ver) {
+    if (body.length > 1500000) return;
+    const value = JSON.stringify({ at: Date.now(), ver, body });
+    try { sessionStorage.setItem(_swrKey(e), value); }
+    catch (_) {   // tab storage full: drop older copies and try once more
+        try { Object.keys(sessionStorage).filter(k => k.startsWith('lks:')).forEach(k => sessionStorage.removeItem(k)); sessionStorage.setItem(_swrKey(e), value); } catch (__) {}
+    }
+}
+/** Ask the server, save the answer. Identical requests already running are shared. */
+function _network(endpoint, data, isFormData, track) {
+    if (_inflight.has(endpoint)) return _inflight.get(endpoint);
+    const ver = _dataVer();   // version when this read STARTED
+    let request = _apiRequest(endpoint, 'GET', data, isFormData);
+    if (track) request = window.__lkTrack(request);
+    const p = request.then(res => {
+        if (res && res.success) {
+            if (_cacheable(endpoint, 'GET')) {
                 const entry = { at: Date.now(), ver, value: res };
                 _getCache.set(endpoint, entry);
                 try { sessionStorage.setItem(_ssKey(endpoint), JSON.stringify(entry)); } catch (_) {}
             }
-            return res;
-        }).finally(() => { if (_inflight.get(endpoint) === p) _inflight.delete(endpoint); });
-        _inflight.set(endpoint, p);
-        return p;
+            if (_swrAllowed(endpoint)) _swrSave(endpoint, JSON.stringify(res), ver);
+        }
+        return res;
+    }).finally(() => { if (_inflight.get(endpoint) === p) _inflight.delete(endpoint); });
+    _inflight.set(endpoint, p);
+    return p;
+}
+function _revalidate(endpoint, shown) {
+    _pending++;
+    const ver = _dataVer();
+    _network(endpoint, null, false, false).then(res => {
+        if (!res || !res.success || ver !== _dataVer()) return;   // something was saved meanwhile
+        const body = JSON.stringify(res);
+        _fresh.set(endpoint, { at: Date.now(), body });
+        if (_comparable(body) !== _comparable(shown)) _changed = true;
+    }).catch(() => { _failed = true; }).finally(() => {
+        if (--_pending === 0) setTimeout(_applyFresh, 30);
+    });
+}
+/** Repaint with the new data, without interrupting someone who is in the middle of something. */
+function _applyFresh(tries = 0) {
+    if (_pending) return;
+    if (_failed && typeof window.showToast === 'function') window.showToast('Showing saved data: the server could not be reached.', 'warning');
+    _failed = false;
+    if (!_changed || !window.LKUI) return;
+    const R = window.LKUI.refreshState;
+    const busy = !R.fn || R.busy || document.querySelector('.modal.show, .dropdown-menu.show')
+        || (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+    if (busy) { if (tries < 120) setTimeout(() => _applyFresh(tries + 1), tries < 10 ? 200 : 1000); return; }
+    _changed = false;
+    const now = Date.now();
+    _fresh.forEach(v => { v.at = now; });
+    R.run(false);
+}
+
+function _clearCaches() {
+    try { localStorage.setItem('lk_dataver', Date.now() + '-' + Math.random()); } catch (_) {}
+    _inflight.clear();
+    _getCache.clear();
+    _fresh.clear();
+    try { Object.keys(sessionStorage).filter(k => k.startsWith('lkc:') || k.startsWith('lks:')).forEach(k => sessionStorage.removeItem(k)); } catch (_) {}
+}
+
+async function apiRequest(endpoint, method, data = null, isFormData = false) {
+    if (method === 'GET') {
+        // 1. data fetched a moment ago for the background repaint
+        const f = _fresh.get(endpoint);
+        if (f && Date.now() - f.at < 1500) return JSON.parse(f.body);
+        // 2. slow-changing lists (PGs, document types)
+        if (!_getCache.has(endpoint) && _cacheable(endpoint, method)) { const s = _ssGet(endpoint); if (s) _getCache.set(endpoint, s); }
+        const hit = _getCache.get(endpoint);
+        if (hit && hit.ver === _dataVer() && Date.now() - hit.at < GET_CACHE_TTL && _cacheable(endpoint, method)) return hit.value;
+        // 3. page is opening: show the saved copy now, check the server behind it
+        if (!_userActed && !_isReload && !isOnAuthPage() && _swrAllowed(endpoint)) {
+            const saved = _swrRead(endpoint);
+            if (saved) { _revalidate(endpoint, saved.body); return JSON.parse(saved.body); }
+        }
+        // 4. the server
+        return _network(endpoint, data, isFormData, true);
     }
     const res = await window.__lkTrack(_apiRequest(endpoint, method, data, isFormData));
     if (res && res.success) _clearCaches();
@@ -546,7 +625,7 @@ const API = {
             apiRequest(`/admins/${id}/permissions`, 'PUT', { permissions }),
         dashboard: () => 
             apiRequest('/admins/dashboard', 'GET'),
-        overview: () => apiRequest('/admins/overview', 'GET'),
+        overview: () => apiRequest('/admins/overview?sections=activity,admins,conversations', 'GET'),
         systemHealth: () => apiRequest('/admins/system-health', 'GET'),
         loginHistory: (limit = 50) => apiRequest(`/admins/login-history?limit=${limit}`, 'GET')
     },
@@ -1160,6 +1239,7 @@ const API = {
     },
 
     payments: {
+        historyBulk: (ids) => apiRequest(`/payments/history?ids=${ids.join(',')}`, 'GET'),
         generateLink: (billId) => 
             apiRequest(`/payments/generate/${billId}`, 'POST'),
         status: (transactionId) => 
@@ -1438,6 +1518,8 @@ const Auth = {
     clear: () => {
         localStorage.removeItem('lk_token');
         localStorage.removeItem('lk_session');
+        localStorage.removeItem('lk_shell');
+        try { Object.keys(sessionStorage).filter(k => k.startsWith('lkc:') || k.startsWith('lks:')).forEach(k => sessionStorage.removeItem(k)); } catch (_) {}
         sessionStorage.removeItem('lk_login_pending');
         sessionStorage.removeItem('lk_reset_pending');
         sessionStorage.removeItem('lk_change_password_pending');
@@ -1579,7 +1661,7 @@ API.getConversationUnreadCount = async function() {
         if (window.LKMaintScreen) return Promise.resolve();
         if (!sceneLoading) sceneLoading = new Promise((resolve, reject) => {
             const s = document.createElement('script');
-            s.src = 'assets/js/maint-scene.js?v=20261223';
+            s.src = 'assets/js/maint-scene.js?v=20261231p';
             s.onload = resolve;
             s.onerror = () => { sceneLoading = null; s.remove(); reject(new Error('scene')); };
             document.head.appendChild(s);

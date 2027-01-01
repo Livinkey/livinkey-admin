@@ -39,6 +39,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const state = { pg: new URLSearchParams(location.search).get('pg') || localStorage.getItem('lk_dash_pg') || '', period: localStorage.getItem('lk_dash_period') || 'this_month' };
     document.getElementById('periodSelect').value = state.period;
     let overview = null;
+    let overviewPending = true;
+    let lastData = null;
 
     const kpi = (o) => `<div class="col-6 col-xl-3"><${o.href ? 'a href="' + E(o.href) + '"' : 'div'} class="kpi ${o.cls || ''}">
         <div class="k-top"><span>${E(o.label)}</span><span class="k-ico ${E(o.ico)}"><i class="bi ${E(o.icon)}"></i></span></div>
@@ -152,6 +154,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const d = overview || {};
         // ---- activity
         const act = document.getElementById('actBody');
+        if (overviewPending && !overview) return;   // keep the skeleton until it arrives
         if (!d.recent_activity) act.innerHTML = '<p class="text-muted-soft mb-0">Activity is visible to admins with Activity access.</p>';
         else if (!d.recent_activity.length) act.innerHTML = '<div class="empty-state py-4"><i class="bi bi-activity"></i><p class="fw-semibold mb-0">No activity yet</p></div>';
         else {
@@ -177,19 +180,29 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    let loadNo = 0;
     async function load() {
-        try {
-            const [res, ov] = await Promise.all([
-                API.analytics({ pg_id: state.pg, period: state.period }),
-                API.admins.overview().catch(() => null)
-            ]);
-            if (!res.success) throw new Error(res.message || 'Could not load the dashboard');
+        const mine = ++loadNo;
+        // The figures are drawn as soon as they arrive; the activity feed follows on its own.
+        const extra = API.admins.overview().catch(() => null).then(ov => {
+            if (mine !== loadNo) return;
+            overviewPending = false;
             overview = ov && ov.success ? ov.data : null;
+            if (lastData) render(lastData);
+        });
+        try {
+            const res = await API.analytics({ pg_id: state.pg, period: state.period });
+            if (mine !== loadNo) return;
+            if (!res.success) throw new Error(res.message || 'Could not load the dashboard');
+            lastData = res.data;
             render(res.data);
         } catch (e) {
+            if (mine !== loadNo) return;
+            lastData = null;
             LKUI.toast(e.message || 'Could not load the dashboard', 'danger');
             document.getElementById('kpiRow').innerHTML = `<div class="col-12"><div class="alert alert-danger d-flex align-items-center justify-content-between gap-2 mb-0"><span><i class="bi bi-wifi-off me-2"></i>${E(e.message || 'Could not load the dashboard')}</span><button class="btn btn-sm btn-outline-danger" onclick="location.reload()">Retry</button></div></div>`;
         }
+        await extra;
     }
     const choose = (pg) => { state.pg = pg; localStorage.setItem('lk_dash_pg', pg); const u = new URL(location.href); pg ? u.searchParams.set('pg', pg) : u.searchParams.delete('pg'); history.replaceState(null, '', u); load(); };
     document.getElementById('pgPills').addEventListener('click', (e) => { const b = e.target.closest('[data-pg]'); if (b) choose(b.dataset.pg); });

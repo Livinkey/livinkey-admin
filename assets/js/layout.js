@@ -49,22 +49,6 @@ function verifySessionInBackground() {
     Auth.verifySession().then(ok => { if (!ok) window.location.replace('index.html'); }).catch(() => {});
 }
 
-// Prefetch a destination only when the pointer shows intent (hover / touch),
-// instead of downloading every page up-front.
-function prefetchOnIntent(root) {
-    const seen = new Set();
-    const go = (e) => {
-        const a = e.target.closest && e.target.closest('a[href]');
-        if (!a) return;
-        const href = a.getAttribute('href');
-        if (!href || href.startsWith('#') || seen.has(href) || /^https?:/.test(href)) return;
-        seen.add(href);
-        const l = document.createElement('link'); l.rel = 'prefetch'; l.href = href.split('#')[0]; document.head.appendChild(l);
-    };
-    root.addEventListener('pointerenter', go, { capture: true, passive: true });
-    root.addEventListener('touchstart', go, { capture: true, passive: true });
-}
-
 // Logging out in one tab signs out the other open tabs too.
 window.addEventListener('storage', (e) => {
     if (e.key === 'lk_token' && !e.newValue) window.location.replace('index.html');
@@ -305,6 +289,20 @@ function doRender(activeKey, pageTitle, pageSub) {
 
     const main = document.querySelector('main.content-area'); if (main && !main.id) main.id = 'mainContent';
 
+    // ---------- remember the shell so the next page can paint it before any script loads (shell.js) ----------
+    const shellOwner = (Auth.getToken() || '').slice(-16) + '|' + (localStorage.getItem('lk_session') || '').length;
+    const pageFile = window.location.pathname.split('/').pop() || 'index.html';
+    function saveShell(withTopbar) {
+        try {
+            let shell = JSON.parse(localStorage.getItem('lk_shell') || 'null');
+            if (!shell || shell.u !== shellOwner) shell = { u: shellOwner, top: {} };
+            shell.side = sidebarMount.innerHTML;
+            if (withTopbar) shell.top[pageFile] = topbarMount.innerHTML;
+            localStorage.setItem('lk_shell', JSON.stringify(shell));
+        } catch (_) { /* storage full or blocked: the shell is simply drawn by script */ }
+    }
+    saveShell(true);
+
     // ---------- badges (cached so navigation never flashes empty) ----------
     const BADGE_KEY = 'lk_badges_v2';
     function setMenuBadge(id, n) {
@@ -344,6 +342,7 @@ function doRender(activeKey, pageTitle, pageSub) {
         Object.values(ENTITY_MENU_BADGE).forEach(id => setMenuBadge(id, 0));
         Object.entries(c.menu || {}).forEach(([id, n]) => setMenuBadge(id, n));
         updateBell(c.bell || 0); setMenuBadge('convMenuBadge', c.conv || 0);
+        saveShell(false);
     }
     function loadBadges(force) {
         try {
@@ -443,7 +442,6 @@ function doRender(activeKey, pageTitle, pageSub) {
     const saved = Number(sessionStorage.getItem(SKEY) || 0);
     if (saved) nav.scrollTop = saved; else sb.querySelector('.side-link.active')?.scrollIntoView({ block: 'center' });
     nav.addEventListener('scroll', () => sessionStorage.setItem(SKEY, String(nav.scrollTop)), { passive: true });
-    prefetchOnIntent(sb);
     LKUI.setOnline(navigator.onLine);
 
     // ---------- command palette ----------

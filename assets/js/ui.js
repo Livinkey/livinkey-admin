@@ -810,3 +810,8 @@
     window.LKSearch = LKSearch;
     window.esc = window.esc || esc;
 })();
+
+// Keeps the app's own files (pages, scripts, styles, fonts) on the device, so pages open instantly.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}

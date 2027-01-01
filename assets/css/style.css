@@ -1749,3 +1749,13 @@ input[type=date].form-control,input[type=time].form-control,input[type=month].fo
 /* Meter reading history thumbnails */
 .lk-mh-photo{display:block; flex:1 1 0; max-width:96px; aspect-ratio:1/1; border:1px solid var(--border); border-radius:8px; overflow:hidden; background:var(--lk-green-50);}
 .lk-mh-photo img{width:100%; height:100%; object-fit:cover; display:block;}
+
+/* ---------- Instant navigation ---------- */
+#topbarMount{min-height:var(--topbar-h);}
+.topbar{view-transition-name:lk-topbar;}
+.section-card.fade-in{animation:none;}          /* content appears at once, it does not slide in */
+@supports (view-transition-name:none){
+  ::view-transition-group(lk-topbar){animation:none;}
+  ::view-transition-old(lk-sidebar),::view-transition-old(lk-topbar){display:none;}
+  ::view-transition-new(lk-sidebar),::view-transition-new(lk-topbar){animation:none;}
+}
