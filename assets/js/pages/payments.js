@@ -11,7 +11,6 @@ document.addEventListener("DOMContentLoaded", () => {
     let selectedTenantId = null;
     let selectedPgId = "all";
     let allTransactions = [];
-    let isLoadingAll = false;
     let allPgs = [];
 
     // ============================================
@@ -39,41 +38,56 @@ document.addEventListener("DOMContentLoaded", () => {
     // ============================================
     // LOAD TENANTS FOR DROPDOWN
     // ============================================
+    let tenantSequence = 0;
+
     async function loadTenants(pgId = null) {
+        const sequence = ++tenantSequence;
         try {
             const params = { role: 'tenant' };
             if (pgId && pgId !== "all") {
                 params.pg_id = pgId;
             }
             const res = await API.tenants.getAll(params);
+            if (sequence !== tenantSequence) return;
             if (res.success) {
                 tenants = res.data || [];
-                populateTenantDropdown();
                 populatePaymentRoomFilter();
-                // Load all tenants by default
-                await loadAllTenantsPaymentHistory(pgId, tenants);
+                populateTenantDropdown();
+                await loadPaymentHistory();
+            } else {
+                showToast("Failed to load tenants", "danger");
             }
         } catch (error) {
             console.error("Error loading tenants:", error);
         }
     }
 
+    // Room numbers repeat between PGs, so a room is identified by PG + number.
+    const roomKey = (x) => `${x.pg_id}|${x.room_number}`;
+
     function populateTenantDropdown() {
         const select = document.getElementById("paymentTenantFilter");
         if (!select) return;
+        const room = document.getElementById("paymentRoomFilter")?.value || "";
+        const list = room ? tenants.filter(t => roomKey(t) === room) : tenants;
+        if (!list.some(t => String(t.id) === String(selectedTenantId))) selectedTenantId = null;
         select.innerHTML = `<option value="">All Tenants</option>` +
-            tenants.map(t => `<option value="${t.id}">${lkEsc(t.full_name)} — ${lkEsc(t.pg_name || 'N/A')} Room ${lkEsc(t.room_number || 'N/A')}</option>`).join("");
+            list.map(t => `<option value="${t.id}">${lkEsc(t.full_name)} — ${lkEsc(t.pg_name || 'N/A')} Room ${lkEsc(t.room_number || 'N/A')}</option>`).join("");
+        select.value = selectedTenantId || "";
     }
 
     function populatePaymentRoomFilter() {
         const select = document.getElementById("paymentRoomFilter");
         if (!select) return;
         const current = select.value || "";
-        const rooms = [...new Set(tenants.map(t => t.room_number).filter(Boolean))]
-            .sort((a,b) => String(a).localeCompare(String(b)));
+        const rooms = new Map();
+        tenants.filter(t => t.room_number).forEach(t => {
+            rooms.set(roomKey(t), selectedPgId === "all" ? `${t.pg_name || 'N/A'} · Room ${t.room_number}` : `Room ${t.room_number}`);
+        });
+        const sorted = [...rooms].sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true }));
         select.innerHTML = `<option value="">All Rooms</option>` +
-            rooms.map(r => `<option value="${String(r)}">Room ${String(r)}</option>`).join("");
-        select.value = current;
+            sorted.map(([key, label]) => `<option value="${lkEsc(key)}">${lkEsc(label)}</option>`).join("");
+        select.value = rooms.has(current) ? current : "";
     }
 
     // Payment history of many tenants in a few requests (500 tenants each).
@@ -103,256 +117,115 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // ============================================
-    // LOAD ALL TENANTS PAYMENT HISTORY
+    // BUILD ROWS (same rules for one tenant or all of them)
     // ============================================
-    async function loadAllTenantsPaymentHistory(pgId = null, known = null) {
-        if (isLoadingAll) return;
-        isLoadingAll = true;
-        
-        try {
-            let allTenants = known;
-            if (!allTenants) {
-                const params = { role: 'tenant' };
-                if (pgId && pgId !== "all") {
-                    params.pg_id = pgId;
-                }
-                const tenantsRes = await API.tenants.getAll(params);
-                if (!tenantsRes.success) {
-                    showToast("Failed to load tenants", "danger");
-                    isLoadingAll = false;
-                    return;
-                }
-                allTenants = tenantsRes.data || [];
-            }
-            let allTxns = [];
-            
-            // Show loading state
-            PAGE_LOADER.element(document.getElementById("paymentHistoryWrap"), "Loading all transactions...");
-            
-            const results = await fetchHistories(allTenants);
-            
-            results.forEach(({ tenant, res }) => {
-                if (res && res.success && res.data) {
-                    // Legacy INITIAL-RENT ledger rows (cash method, no cash_payments row)
-                    // should display as verified Cash Payment, not pending Online Payment.
-                    const online = (res.data.online_payments || []).map(p => {
-                        const isInitialRentCash =
-                            String(p.payment_method || '').toLowerCase() === 'cash' &&
-                            String(p.transaction_id || '').startsWith('INITIAL-RENT-');
-                        if (isInitialRentCash) {
-                            return {
-                                ...p,
-                                status: 'verified',
-                                _type: 'cash',
-                                _display_type: 'Cash Payment',
-                                _gateway: 'cash',
-                                tenant_name: tenant.full_name,
-                                tenant_id: tenant.id,
-                                pg_name: tenant.pg_name || 'N/A',
-                                pg_id: tenant.pg_id,
-                                room_number: tenant.room_number || 'N/A'
-                            };
-                        }
-                        return {
-                            ...p,
-                            _type: 'online',
-                            _display_type: 'Online Payment',
-                            _gateway: p.payment_method || 'online',
-                            tenant_name: tenant.full_name,
-                            tenant_id: tenant.id,
-                            pg_name: tenant.pg_name || 'N/A',
-                            pg_id: tenant.pg_id,
-                            room_number: tenant.room_number || 'N/A'
-                        };
-                    });
-                    const cash = (res.data.cash_payments || []).map(p => ({
-                        ...p,
-                        _type: 'cash',
-                        _display_type: 'Cash Payment',
-                        _gateway: 'cash',
-                        tenant_name: tenant.full_name,
-                        tenant_id: tenant.id,
-                        pg_name: tenant.pg_name || 'N/A',
-                        pg_id: tenant.pg_id,
-                        room_number: tenant.room_number || 'N/A'
-                    }));
-                    const proof = (res.data.payment_proofs || []).map(p => ({
-                        ...p,
-                        _type: 'proof',
-                        _display_type: 'Payment Proof',
-                        _gateway: 'proof',
-                        tenant_name: tenant.full_name,
-                        tenant_id: tenant.id,
-                        pg_name: tenant.pg_name || 'N/A',
-                        pg_id: tenant.pg_id,
-                        room_number: tenant.room_number || 'N/A'
-                    }));
-                    allTxns = [...allTxns, ...online, ...cash, ...proof];
-                }
-            });
-            
-            // Cash payments may also have a CASH-<cash_payment_id> ledger row.
-            // The cash record is the canonical payment lifecycle record, so hide
-            // that accounting mirror from the Payments Management list.
-            const allCashIds = new Set(allTxns.filter(t => t._type === 'cash').map(t => String(t.id)));
-            allTxns = allTxns.filter(t => !(
-                t._type === 'online' &&
-                t.transaction_id &&
-                String(t.transaction_id).startsWith('CASH-') &&
-                allCashIds.has(String(t.transaction_id).slice(5))
-            ));
+    // Each row gets:  _type   = which table it came from (used for the receipt link)
+    //                 _method = online | qr_code | cash | proof
+    //                 _status = success | pending | failed | rejected | voided
+    function toRow(p, type, tenant) {
+        const method = String(p.payment_method || '').toLowerCase();
+        const raw = String(p.status || '').toLowerCase();
 
-            // A verified payment proof also creates a bill_payments ledger row.
-            // The proof is the lifecycle record (pending -> verified), so don't show
-            // the ledger row as a second payment in Payments Management.
-            const proofKeys = new Set(
-                allTxns
-                    .filter(t => t._type === 'proof' && t.transaction_id)
-                    .map(t => String(t.transaction_id))
-            );
-            allTxns = allTxns.filter(t => !(
-                t._type === 'online' &&
-                t.transaction_id &&
-                proofKeys.has(String(t.transaction_id))
-            ));
-
-            // The same group-shared proof/cash/bill-payment row is returned for
-            // every tenant in the group. Keep exactly one UI record per DB row.
-            const seenPaymentRows = new Set();
-            allTxns = allTxns.filter(t => {
-                const key = `${t._type}:${t.id}`;
-                if (seenPaymentRows.has(key)) return false;
-                seenPaymentRows.add(key);
-                return true;
-            });
-
-            allTxns.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-            allTransactions = allTxns;
-            
-            // Apply any active filters
-            applyFilters();
-            
-        } catch (error) {
-            console.error("Error loading all payments:", error);
-            showToast("Error loading all payment history", "danger");
-        } finally {
-            isLoadingAll = false;
+        let _method = type;
+        if (type === 'online' || type === 'gateway') {
+            if (method === 'cash') _method = 'cash';
+            else if (method === 'payment_proof') _method = 'proof';
+            else if (method === 'qr_code') _method = 'qr_code';
+            else _method = 'online';
         }
+
+        let _status = 'pending';
+        if (type === 'online') _status = 'success';            // ledger rows are money received (they have no status column)
+        else if (type === 'gateway') _status = 'failed';
+        else if (['verified', 'success', 'completed', 'paid'].includes(raw)) _status = 'success';
+        else if (raw === 'rejected') _status = 'rejected';
+        else if (raw === 'cancelled') _status = 'voided';
+        else if (raw === 'failed') _status = 'failed';
+
+        return {
+            ...p,
+            _type: type,
+            _method,
+            _status,
+            _display_type: _method === 'cash' ? 'Cash Payment' : _method === 'proof' ? 'Payment Proof' : 'Online Payment',
+            _own: Number(p.tenant_id) === Number(tenant.id),   // the tenant who actually made it
+            tenant_name: tenant.full_name,
+            tenant_id: tenant.id,
+            pg_name: tenant.pg_name || 'N/A',
+            pg_id: tenant.pg_id,
+            room_number: tenant.room_number || 'N/A'
+        };
+    }
+
+    function buildRows(results) {
+        let rows = [];
+        results.forEach(({ tenant, res }) => {
+            if (!res || !res.success || !res.data) return;
+            const d = res.data;
+            rows = rows.concat(
+                (d.online_payments || []).map(p => toRow(p, 'online', tenant)),
+                (d.cash_payments || []).map(p => toRow(p, 'cash', tenant)),
+                (d.payment_proofs || []).map(p => toRow(p, 'proof', tenant)),
+                (d.transactions || [])
+                    .filter(p => p.status === 'failed' || p.status === 'cancelled')
+                    .map(p => toRow(p, 'gateway', tenant))
+            );
+        });
+
+        // A cash payment also has a CASH-<id> ledger row: the cash record is the real one.
+        const cashIds = new Set(rows.filter(t => t._type === 'cash').map(t => String(t.id)));
+        // A pending/verified proof also creates a ledger row: the proof is the real one.
+        // (A rejected proof must not hide a payment that really was received.)
+        const proofKeys = new Set(rows
+            .filter(t => t._type === 'proof' && t._status !== 'rejected' && t.transaction_id)
+            .map(t => String(t.transaction_id)));
+
+        rows = rows.filter(t => {
+            if (t._type !== 'online' || !t.transaction_id) return true;
+            const ref = String(t.transaction_id);
+            if (ref.startsWith('CASH-') && cashIds.has(ref.slice(5))) return false;
+            return !proofKeys.has(ref);
+        });
+
+        // Group-shared rows come back once per roommate: keep one, preferably under whoever paid.
+        const unique = new Map();
+        rows.forEach(t => {
+            const key = `${t._type}:${t.id}`;
+            if (!unique.has(key) || (t._own && !unique.get(key)._own)) unique.set(key, t);
+        });
+
+        return [...unique.values()].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
     }
 
     // ============================================
-    // LOAD PAYMENT HISTORY - SINGLE TENANT
+    // LOAD PAYMENT HISTORY (all tenants, or the selected one)
     // ============================================
-    async function loadPaymentHistory(tenantId = null) {
+    let loadSequence = 0;
+
+    async function loadPaymentHistory() {
+        // A newer request (filter changed while loading) always wins.
+        const sequence = ++loadSequence;
         try {
-            const id = tenantId || selectedTenantId;
-            if (!id) {
-                // If no tenant selected, load all with current PG filter
-                await loadAllTenantsPaymentHistory(selectedPgId);
-                return;
-            }
+            const list = selectedTenantId
+                ? tenants.filter(t => String(t.id) === String(selectedTenantId))
+                : tenants;
 
-            // Show loading state
             PAGE_LOADER.element(document.getElementById("paymentHistoryWrap"), "Loading transactions...");
+            document.getElementById("paymentEmpty").classList.add("d-none");
 
-            const res = await API.payments.history(id);
-            if (res.success && res.data) {
-                // Get tenant name for display
-                const tenant = tenants.find(t => t.id === id);
-                const tenantName = tenant ? tenant.full_name : 'N/A';
-                const pgName = tenant ? tenant.pg_name : 'N/A';
-                const pgId = tenant ? tenant.pg_id : null;
-                
-                // Legacy INITIAL-RENT ledger rows should show as verified Cash Payment.
-                const onlinePayments = (res.data.online_payments || []).map(p => {
-                    const isInitialRentCash =
-                        String(p.payment_method || '').toLowerCase() === 'cash' &&
-                        String(p.transaction_id || '').startsWith('INITIAL-RENT-');
-                    if (isInitialRentCash) {
-                        return {
-                            ...p,
-                            status: 'verified',
-                            _type: 'cash',
-                            _display_type: 'Cash Payment',
-                            _gateway: 'cash',
-                            tenant_name: tenantName,
-                            tenant_id: id,
-                            pg_name: pgName,
-                            pg_id: pgId,
-                            room_number: tenant ? tenant.room_number : 'N/A'
-                        };
-                    }
-                    return {
-                        ...p,
-                        _type: 'online',
-                        _display_type: 'Online Payment',
-                        _gateway: p.payment_method || 'online',
-                        tenant_name: tenantName,
-                        tenant_id: id,
-                        pg_name: pgName,
-                        pg_id: pgId,
-                        room_number: tenant ? tenant.room_number : 'N/A'
-                    };
-                });
-                const cashPayments = (res.data.cash_payments || []).map(p => ({
-                    ...p,
-                    _type: 'cash',
-                    _display_type: 'Cash Payment',
-                    _gateway: 'cash',
-                    tenant_name: tenantName,
-                    tenant_id: id,
-                    pg_name: pgName,
-                    pg_id: pgId,
-                    room_number: tenant ? tenant.room_number : 'N/A'
-                }));
-                const paymentProofs = (res.data.payment_proofs || []).map(p => ({
-                    ...p,
-                    _type: 'proof',
-                    _display_type: 'Payment Proof',
-                    _gateway: 'proof',
-                    tenant_name: tenantName,
-                    tenant_id: id,
-                    pg_name: pgName,
-                    pg_id: pgId,
-                    room_number: tenant ? tenant.room_number : 'N/A'
-                }));
-                
-                let combined = [...onlinePayments, ...cashPayments, ...paymentProofs];
-                const proofKeys = new Set(
-                    paymentProofs
-                        .filter(t => t.transaction_id)
-                        .map(t => String(t.transaction_id))
-                );
-                combined = combined.filter(t => !(
-                    t._type === 'online' &&
-                    t.transaction_id &&
-                    proofKeys.has(String(t.transaction_id))
-                ));
+            const results = await fetchHistories(list);
+            if (sequence !== loadSequence) return;
 
-                const cashIds = new Set(combined.filter(t => t._type === 'cash').map(t => String(t.id)));
-                combined = combined.filter(t => !(
-                    t._type === 'online' &&
-                    t.transaction_id &&
-                    String(t.transaction_id).startsWith('CASH-') &&
-                    cashIds.has(String(t.transaction_id).slice(5))
-                ));
-                const seenPaymentRows = new Set();
-                combined = combined.filter(t => {
-                    const key = `${t._type}:${t.id}`;
-                    if (seenPaymentRows.has(key)) return false;
-                    seenPaymentRows.add(key);
-                    return true;
-                });
+            const failedLoads = results.filter(r => !r.res || !r.res.success).length;
+            if (failedLoads) showToast(`Could not load ${failedLoads} tenant(s); totals are incomplete.`, "warning");
 
-                allTransactions = combined.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-                
-                // Apply any active filters
-                applyFilters();
-            } else {
-                showToast(res.message || "Failed to load payment history.", "danger");
-            }
+            allTransactions = buildRows(results);
+            applyFilters();
         } catch (error) {
+            if (sequence !== loadSequence) return;
             console.error("Load payment history error:", error);
+            allTransactions = [];
+            applyFilters();
             showToast("Error loading payment history: " + error.message, "danger");
         }
     }
@@ -373,10 +246,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const showTenantColumn = true;
 
         // Check if we're showing multiple PGs
-        const showPgColumn = transactions.some(t => {
-            const pgIds = new Set(transactions.map(t => t.pg_id));
-            return pgIds.size > 1;
-        });
+        const showPgColumn = new Set(transactions.map(t => t.pg_id)).size > 1;
 
         container.innerHTML = `
         <table class="data-table">
@@ -398,16 +268,16 @@ document.addEventListener("DOMContentLoaded", () => {
                 <tr>
                     ${showPgColumn ? `<td><strong>${lkEsc(t.pg_name || 'N/A')}</strong></td>` : ''}
                     ${showTenantColumn ? `<td><strong>${lkEsc(t.tenant_name || 'N/A')}</strong><div class="small text-muted-soft">ID: ${t.tenant_id || 'N/A'}</div></td>` : ''}
-                    <td>${t.room_number ? `Room ${t.room_number}` : 'N/A'}</td>
+                    <td>${t.room_number ? `Room ${lkEsc(t.room_number)}` : 'N/A'}</td>
                     <td>#${t.bill_id || 'N/A'}</td>
-                    <td><span class="chip ${t._type === 'online' ? 'chip-blue' : t._type === 'cash' ? 'chip-amber' : 'chip-gray'}">${t._display_type || 'N/A'}</span></td>
+                    <td><span class="chip ${t._method === 'cash' ? 'chip-amber' : t._method === 'proof' ? 'chip-gray' : 'chip-blue'}">${t._display_type || 'N/A'}</span></td>
                     <td>${fmtINR(t.amount || t.amount_paid || 0)}</td>
-                    <td><span class="chip chip-gray">${t.payment_method || t._gateway || 'N/A'}</span></td>
-                    <td><code class="small">${t.transaction_id || t._type || 'N/A'}</code></td>
-                    <td>${getPaymentStatusBadge(t.status, t._type)}</td>
+                    <td><span class="chip chip-gray">${lkEsc(t.payment_method || t._method)}</span></td>
+                    <td><code class="small">${lkEsc(t.transaction_id || 'N/A')}</code></td>
+                    <td>${getPaymentStatusBadge(t._status)}</td>
                     <td>${formatDateTime(t.created_at)}</td>
                     <td class="text-end">
-                        <button class="btn-icon" title="View Receipt" onclick="viewReceipt('${t.id}', '${t._type}')"><i class="bi bi-receipt"></i></button>
+                        ${t._status === 'success' ? `<button class="btn-icon" title="View Receipt" onclick="viewReceipt('${t.id}', '${t._type}')"><i class="bi bi-receipt"></i></button>` : '—'}
                     </td>
                 </tr>
                 `).join("")}
@@ -415,23 +285,16 @@ document.addEventListener("DOMContentLoaded", () => {
         </table>`;
     }
 
-    function isSuccessStatus(status, type) {
-        const s = status || 'pending';
-        if (type === 'proof' || type === 'cash') {
-            return s === 'verified' || s === 'success' || s === 'completed' || s === 'paid';
-        }
-        return s === 'verified' || s === 'success' || s === 'completed' || s === 'paid';
-    }
+    const STATUS_BADGES = {
+        success: ['status-success', 'Success'],
+        pending: ['status-pending', 'Pending'],
+        failed: ['status-failed', 'Failed'],
+        rejected: ['status-failed', 'Rejected'],
+        voided: ['status-failed', 'Voided']
+    };
 
-    function isPendingStatus(status) {
-        const s = status || 'pending';
-        return s === 'pending' || s === 'processing';
-    }
-
-    function isFailedStatus(status) {
-        const s = status || 'pending';
-        return s === 'failed' || s === 'rejected' || s === 'cancelled';
-    }
+    // "Failed" covers every payment that did not count: gateway failures, rejected proofs, voided cash.
+    const statusGroup = (status) => (status === 'rejected' || status === 'voided') ? 'failed' : status;
 
     function getTxnAmount(t) {
         const raw = t.amount ?? t.amount_paid ?? 0;
@@ -440,63 +303,28 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function updateStats(transactions) {
-        const total = transactions.length;
-        let success = 0;
-        let pending = 0;
-        let failed = 0;
-        let amountPaid = 0;
-        let amountPending = 0;
-        let amountFailed = 0;
-        
-        transactions.forEach(t => {
-            const status = t.status || 'pending';
-            const amt = getTxnAmount(t);
-            if (isSuccessStatus(status, t._type)) {
-                success++;
-                amountPaid += amt;
-            } else if (isPendingStatus(status)) {
-                pending++;
-                amountPending += amt;
-            } else if (isFailedStatus(status)) {
-                failed++;
-                amountFailed += amt;
-            }
-        });
-        
-        document.getElementById("statTotal").textContent = total;
-        document.getElementById("statSuccess").textContent = success;
-        document.getElementById("statPending").textContent = pending;
-        document.getElementById("statFailed").textContent = failed;
+        const count = { success: 0, pending: 0, failed: 0 };
+        const amount = { success: 0, pending: 0, failed: 0 };
 
-        const paidEl = document.getElementById("statAmountPaid");
-        const pendEl = document.getElementById("statAmountPending");
-        const failEl = document.getElementById("statAmountFailed");
-        if (paidEl) paidEl.textContent = typeof fmtINR === 'function' ? fmtINR(amountPaid) : ('₹' + amountPaid.toFixed(2));
-        if (pendEl) pendEl.textContent = typeof fmtINR === 'function' ? fmtINR(amountPending) : ('₹' + amountPending.toFixed(2));
-        if (failEl) failEl.textContent = typeof fmtINR === 'function' ? fmtINR(amountFailed) : ('₹' + amountFailed.toFixed(2));
+        transactions.forEach(t => {
+            const group = statusGroup(t._status);
+            count[group]++;
+            amount[group] += getTxnAmount(t);
+        });
+
+        document.getElementById("statTotal").textContent = transactions.length;
+        document.getElementById("statSuccess").textContent = count.success;
+        document.getElementById("statPending").textContent = count.pending;
+        document.getElementById("statFailed").textContent = count.failed;
+
+        document.getElementById("statAmountPaid").textContent = fmtINR(amount.success);
+        document.getElementById("statAmountPending").textContent = fmtINR(amount.pending);
+        document.getElementById("statAmountFailed").textContent = fmtINR(amount.failed);
     }
 
-    function getPaymentStatusBadge(status, type) {
-        let displayStatus = status || 'pending';
-        let colorClass = 'status-pending';
-        
-        if (type === 'proof') {
-            if (status === 'verified') { colorClass = 'status-success'; displayStatus = 'Verified'; }
-            else if (status === 'rejected') { colorClass = 'status-failed'; displayStatus = 'Rejected'; }
-            else { colorClass = 'status-pending'; displayStatus = 'Pending'; }
-        } else if (type === 'cash') {
-            if (status === 'verified') { colorClass = 'status-success'; displayStatus = 'Verified'; }
-            else if (status === 'cancelled') { colorClass = 'status-failed'; displayStatus = 'Voided'; }
-            else { colorClass = 'status-pending'; displayStatus = 'Pending'; }
-        } else {
-            if (status === 'success' || status === 'paid') { colorClass = 'status-success'; displayStatus = 'Success'; }
-            else if (status === 'processing') { colorClass = 'status-processing'; displayStatus = 'Processing'; }
-            else if (status === 'failed' || status === 'cancelled') { colorClass = 'status-failed'; displayStatus = 'Failed'; }
-            else if (status === 'refunded') { colorClass = 'status-refunded'; displayStatus = 'Refunded'; }
-            else { colorClass = 'status-pending'; displayStatus = 'Pending'; }
-        }
-        
-        return `<span class="status-badge ${colorClass}">${displayStatus}</span>`;
+    function getPaymentStatusBadge(status) {
+        const [colorClass, label] = STATUS_BADGES[status] || STATUS_BADGES.pending;
+        return `<span class="status-badge ${colorClass}">${label}</span>`;
     }
 
     // ============================================
@@ -545,12 +373,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     showQRCode(res.data.payment_options.qr_code, res.data.payment_options.total_due);
                 }
                 // Refresh the current view
-                const currentTenant = document.getElementById("paymentTenantFilter").value;
-                if (currentTenant) {
-                    loadPaymentHistory(currentTenant);
-                } else {
-                    loadAllTenantsPaymentHistory(selectedPgId);
-                }
+                loadPaymentHistory();
             } else {
                 showToast(res.message || "Failed to generate payment link.", "danger");
             }
@@ -574,23 +397,17 @@ document.addEventListener("DOMContentLoaded", () => {
     // ============================================
     document.getElementById("paymentPgFilter")?.addEventListener("change", function() {
         selectedPgId = this.value;
-        // Reset tenant filter when PG changes
-        document.getElementById("paymentTenantFilter").value = "";
+        // Reset tenant and room filters when PG changes
         selectedTenantId = null;
-        
+        document.getElementById("paymentRoomFilter").value = "";
+
         // Load tenants based on selected PG
         loadTenants(selectedPgId);
     });
 
     document.getElementById("paymentTenantFilter")?.addEventListener("change", function() {
-        selectedTenantId = this.value;
-        if (!this.value) {
-            // Load all tenants with current PG filter
-            loadAllTenantsPaymentHistory(selectedPgId);
-        } else {
-            // Load specific tenant
-            loadPaymentHistory(this.value);
-        }
+        selectedTenantId = this.value || null;
+        loadPaymentHistory();
     });
 
     document.getElementById("paymentStatusFilter")?.addEventListener("change", function() {
@@ -602,7 +419,11 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     document.getElementById("paymentRoomFilter")?.addEventListener("change", function() {
-        applyFilters();
+        const previous = selectedTenantId;
+        populateTenantDropdown();
+        // The chosen tenant is not in this room: load everyone again
+        if (previous !== selectedTenantId) loadPaymentHistory();
+        else applyFilters();
     });
 
     function applyFilters() {
@@ -613,32 +434,20 @@ document.addEventListener("DOMContentLoaded", () => {
         let filtered = [...allTransactions];
         
         if (roomFilter) {
-            filtered = filtered.filter(t => String(t.room_number || "") === String(roomFilter));
+            filtered = filtered.filter(t => roomKey(t) === roomFilter);
         }
 
         if (statusFilter) {
-            filtered = filtered.filter(t => {
-                const status = t.status || 'pending';
-                return status === statusFilter;
-            });
+            // "failed" includes rejected and voided; those two can also be picked on their own
+            filtered = filtered.filter(t => t._status === statusFilter || statusGroup(t._status) === statusFilter);
         }
-        
+
         if (gatewayFilter) {
-            filtered = filtered.filter(t => {
-                const gateway = t._gateway || t.payment_method || 'unknown';
-                if (gatewayFilter === 'online') {
-                    return gateway === 'online' || gateway === 'qr_code';
-                } else if (gatewayFilter === 'cash') {
-                    return gateway === 'cash';
-                } else if (gatewayFilter === 'proof') {
-                    return gateway === 'proof';
-                } else if (gatewayFilter === 'qr_code') {
-                    return gateway === 'qr_code';
-                }
-                return gateway === gatewayFilter;
-            });
+            // "Online" includes QR code payments
+            filtered = filtered.filter(t => t._method === gatewayFilter ||
+                (gatewayFilter === 'online' && t._method === 'qr_code'));
         }
-        
+
         renderPaymentHistory(filtered);
         updateStats(filtered);
     }
@@ -647,12 +456,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // REFRESH
     // ============================================
     document.getElementById("refreshPaymentsBtn")?.addEventListener("click", function() {
-        const currentTenant = document.getElementById("paymentTenantFilter").value;
-        if (currentTenant) {
-            loadPaymentHistory(currentTenant);
-        } else {
-            loadAllTenantsPaymentHistory(selectedPgId);
-        }
+        loadPaymentHistory();
     });
 
     // ============================================
@@ -663,9 +467,9 @@ document.addEventListener("DOMContentLoaded", () => {
         if (select) {
             select.value = "all";
             selectedPgId = "all";
-            // Reset tenant filter
-            document.getElementById("paymentTenantFilter").value = "";
+            // Reset tenant and room filters
             selectedTenantId = null;
+            document.getElementById("paymentRoomFilter").value = "";
             loadTenants("all");
         }
     });
@@ -677,16 +481,14 @@ document.addEventListener("DOMContentLoaded", () => {
         await Promise.all([loadPgs(), loadTenants("all")]);
     }
 
-    // Refreshing keeps the chosen PG and tenant.
+    // Refreshing keeps the chosen PG, room and tenant.
     async function reload() {
-        const pg = selectedPgId || "all", tenant = selectedTenantId;
-        await Promise.all([loadPgs(), loadTenants(pg)]);
+        await loadPgs();
         const pgSelect = document.getElementById("paymentPgFilter");
-        if (pgSelect) pgSelect.value = pg;
-        const tenantSelect = document.getElementById("paymentTenantFilter");
-        if (tenant && tenantSelect) { tenantSelect.value = tenant; await loadPaymentHistory(tenant); }
+        if (pgSelect) pgSelect.value = selectedPgId;
+        await loadTenants(selectedPgId);
     }
-    
+
     LKUI.onRefresh(() => reload());
     init();
 });
